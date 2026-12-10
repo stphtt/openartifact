@@ -4,7 +4,7 @@ import { authRoutes, meApi, requireUser, tokenApi, userApi } from "./auth.js";
 import { publicRoutes } from "./public.js";
 import { sharedKeyApi } from "./sharedKeys.js";
 
-var app = new Hono();
+var app = /** @type {Hono<AppEnv>} */ (new Hono());
 app.get("/api/healthz", (c) => c.json({ ok: true }));
 app.route("/", authRoutes);
 app.route("/", publicRoutes);

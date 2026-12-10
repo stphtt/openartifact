@@ -77,6 +77,7 @@ var BundleError = class extends Error {
 * Validates every entry and sizes the bundle before anything touches storage. The limits are
 * enforced from each entry's declared size BEFORE it is inflated (fflate inflates into a buffer of
 * exactly that size), so a zip bomb is refused without ever being decompressed.
+* @returns {ParsedBundle}
 */
 function parseBundle(bytes) {
 	let raw;
@@ -84,7 +85,7 @@ function parseBundle(bytes) {
 		let count = 0;
 		let declared = 0;
 		raw = unzipSync(bytes, { filter(file) {
-			if (file.name.endsWith("/") || file.originalSize === 0 || JUNK.test(file.name)) return false;
+			if (file.name.endsWith("/") || JUNK.test(file.name)) return false;
 			if (++count > MAX_FILES) throw new BundleError(413, `bundle exceeds ${MAX_FILES} files`);
 			if (file.originalSize > MAX_FILE_BYTES) throw new BundleError(413, `file exceeds 15 MB: ${file.name}`);
 			declared += file.originalSize;
@@ -106,7 +107,7 @@ function parseBundle(bytes) {
 	const entries = [];
 	let total = 0;
 	for (const [name, data] of Object.entries(raw)) {
-		if (name.endsWith("/") || data.length === 0 || JUNK.test(name)) continue;
+		if (name.endsWith("/") || JUNK.test(name)) continue;
 		const path = normalizePath(name);
 		if (path === null) return {
 			ok: false,

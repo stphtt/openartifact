@@ -10,12 +10,13 @@ prebuilt React SPA served as static assets.
 
 **This tree was reconstructed from the live deployment** (see `README.md`). Consequences:
 
-- `src/*.js` is compiled output split back into modules: plain JavaScript, no types, `var`
-  declarations, bundler leftovers such as `THIRTY_DAYS$1` and `/* @__PURE__ */`. Comments mention
+- `src/*.js` is compiled output split back into modules: plain JavaScript (type-checked through
+  JSDoc and `src/env.d.ts`, not TypeScript), `var` declarations, bundler leftovers such as `THIRTY_DAYS$1` and `/* @__PURE__ */`. Comments mention
   `.ts` files and `web/index.css`; those no longer exist.
 - `public/` is **minified build output**. The frontend source is gone. Do not hand-edit
   `public/assets/*`; a UI change means rebuilding the frontend from scratch.
-- `.recovered/` is the untouched deployed bundle and the split script. Reference only; never edit.
+- `.recovered/` is the untouched deployed bundle and the split script (which writes to
+  `.recovered/split-out/`, never to `src/`). Reference only; never edit the bundle.
 - `migrations/0001_init.sql` is a consolidated dump; numbering jumps to `0008` on purpose.
 
 ## Commands
@@ -24,11 +25,13 @@ prebuilt React SPA served as static assets.
 npm install
 npx wrangler d1 migrations apply openartifact --local   # local D1
 npm run dev                                             # wrangler dev; needs SECRET in .dev.vars
+npm run check                                           # lint + type check + tests; run before committing
 npx wrangler deploy --dry-run --outdir <tmp dir>        # build check, no deploy
 ```
 
-There are no tests, linter, or type checker. The dry-run build is the only automated check, so
-exercise changed routes by hand with `curl` against `npm run dev`.
+`npm test` runs Vitest inside the Workers runtime against local D1/R2 (`test/`, helpers in
+`test/helpers.js`). `npm run typecheck` checks `src/` only. Add a test with any change to access
+checks, sessions, upload parsing or path handling: those rules were once protected only by comments.
 
 A fresh local database has no users and no API creates the first one. Seed an admin and its Home
 dir with `wrangler d1 execute openartifact --local` (password hash format is in `src/crypto.js`).
@@ -46,9 +49,11 @@ the live Worker and production D1. When a deploy is requested, apply migrations 
 | `src/public.js` | Unauthenticated surface: `/a/:id` viewer, `/raw/:id/*`, `/preview/:token/*`, unlock |
 | `src/frame.js` | Server-rendered viewer page that iframes the artifact |
 | `src/bundle.js` | Zip parsing and limits, path normalisation, content types, R2 key scheme |
-| `src/sharedKeys.js` | Shared-key API **and** the recursive dir helpers (a split artefact; `api.js` imports them from here) |
+| `src/sharedKeys.js` | Shared-key API |
+| `src/dirs.js` | Recursive dir helpers (depth, ancestors, descendants, guarded move) |
 | `src/storage.js` | Chunked D1/R2 deletes |
 | `src/crypto.js`, `ids.js`, `validate.js` | PBKDF2, HMAC signing, ids, input checks |
+| `src/env.d.ts` | Shared types: `Ctx`, `AppEnv`, row shapes, bindings `wrangler types` cannot see |
 
 Bindings: `DB` (D1), `BUCKET` (R2), `ASSETS`, `AUTH_LIMITER` (rate limit), secret `SECRET`.
 
@@ -64,8 +69,9 @@ Security:
 - Missing and forbidden resources both answer `404 {"error":"not found"}`. Do not reveal existence.
 - Two auth kinds: `session` (cookie) and `token` (`Bearer artk_…`). Account and shared-key
   management are session-only; gate on `authKind === "session"` so unknown kinds fail closed.
-- Sessions are stateless and revoked by bumping `users.session_version`. Any password change must
-  bump it.
+- Sessions are rows in `sessions` (only the id's SHA-256 is stored). Logout deletes the row; any
+  password change or reset must delete all of that user's rows.
+- Usernames are unique and looked up case-insensitively (`COLLATE NOCASE`).
 - Passwords and tokens are stored hashed only. Never log or return a hash.
 
 Data:
@@ -88,5 +94,5 @@ API:
 
 - ES modules, tabs, single quotes, 140 columns (`.prettierrc`, `.editorconfig`). Existing files
   predate the formatter config; do not reformat them wholesale in an unrelated change.
-- New migrations: next number after `0008`, additive, safe to apply before the code that needs them.
+- New migrations: next number after `0009`, additive, safe to apply before the code that needs them.
 - Record behaviour changes that diverge from the deployed Worker in the README's change list.

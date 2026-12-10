@@ -5,13 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
     "fflate": "^0.8.2",
     "hono": "^4"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.2",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2",
     "wrangler": "^4"
   }
 }

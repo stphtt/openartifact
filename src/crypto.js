@@ -1,4 +1,22 @@
-var ITERATIONS = 1e5;
+/**
+* Default PBKDF2-SHA256 work factor. Current guidance (OWASP) is 600,000; this stays at the value
+* the deployed Worker has always used because the cost is paid on the Worker's CPU budget, which
+* depends on the plan. Raise it with the PBKDF2_ITERATIONS var once you have confirmed a login
+* still fits: hashes record their own iteration count, and a successful login transparently
+* re-hashes a password stored with fewer iterations than the configured value.
+*/
+var DEFAULT_ITERATIONS = 1e5;
+var MAX_ITERATIONS = 2e6;
+function passwordIterations(env) {
+	const n = Number(env?.PBKDF2_ITERATIONS);
+	return Number.isInteger(n) && n >= DEFAULT_ITERATIONS && n <= MAX_ITERATIONS ? n : DEFAULT_ITERATIONS;
+}
+/** Iteration count recorded in a stored hash, or 0 if it is not one of ours. */
+function hashIterations(stored) {
+	const parts = stored.split("$");
+	const n = parts.length === 4 && parts[0] === "pbkdf2" ? parseInt(parts[1], 10) : 0;
+	return Number.isFinite(n) ? n : 0;
+}
 var enc = new TextEncoder();
 function b64(bytes) {
 	const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -25,17 +43,17 @@ async function pbkdf2(pw, salt, iterations) {
 	}, key, 256);
 }
 /** Returns "pbkdf2$<iterations>$<saltB64>$<hashB64>". */
-async function hashPassword(pw) {
+async function hashPassword(pw, iterations = DEFAULT_ITERATIONS) {
 	const salt = /* @__PURE__ */ new Uint8Array(16);
 	crypto.getRandomValues(salt);
-	const hash = await pbkdf2(pw, salt, ITERATIONS);
-	return `pbkdf2$${ITERATIONS}$${b64(salt)}$${b64(hash)}`;
+	const hash = await pbkdf2(pw, salt, iterations);
+	return `pbkdf2$${iterations}$${b64(salt)}$${b64(hash)}`;
 }
 async function verifyPassword(pw, stored) {
 	const parts = stored.split("$");
 	if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
 	const iterations = parseInt(parts[1], 10);
-	if (!Number.isFinite(iterations) || iterations < 1) return false;
+	if (!Number.isFinite(iterations) || iterations < 1 || iterations > MAX_ITERATIONS) return false;
 	try {
 		const hash = await pbkdf2(pw, unb64(parts[2]), iterations);
 		return timingSafeEqual(new Uint8Array(hash), unb64(parts[3]));
@@ -76,4 +94,4 @@ async function sha256Hex(s) {
 	return out;
 }
 
-export { hashPassword, sha256Hex, sign, unsign, verifyPassword };
+export { hashIterations, hashPassword, passwordIterations, sha256Hex, sign, unsign, verifyPassword };

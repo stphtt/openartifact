@@ -12,6 +12,7 @@ var ARTIFACT_SELECT = "SELECT a.id, a.dir_id, a.title, a.visibility, a.revision,
 function unlockCookiePayload(a) {
 	return `${a.id}:${a.effective_hash}`;
 }
+/** @param {Ctx} c */
 async function checkAccess(c, a) {
 	if (a.visibility === "public") return "ok";
 	const user = await getAuthUser(c);
@@ -23,12 +24,13 @@ async function checkAccess(c, a) {
 	}
 	return "notfound";
 }
-var publicRoutes = new Hono();
+var publicRoutes = /** @type {Hono<AppEnv>} */ (new Hono());
 /**
 * `/a/:id` is the URL people share, so a browser landing on a dead link gets the SPA shell
 * (its NotFound screen has a way home) with a real 404 status. Anything not asking for HTML
 * (curl, bots, fetch) keeps the JSON body. Same response for private and missing: existence
 * is never revealed.
+* @param {Ctx} c
 */
 async function notFound(c) {
 	if (!c.req.header("accept")?.includes("text/html")) return c.json({ error: "not found" }, 404);
@@ -45,6 +47,7 @@ async function notFound(c) {
 * The share link. Both slash forms render the viewer with 200 and neither redirects: we used to
 * 301 `/a/:id` to `/a/:id/`, and browsers cache 301s indefinitely, so redirecting back the other
 * way would put anyone holding the old cached entry into an unbreakable loop.
+* @param {Ctx} c
 */
 async function frame(c) {
 	const a = await c.env.DB.prepare(ARTIFACT_SELECT).bind(c.req.param("id")).first();
@@ -151,18 +154,84 @@ publicRoutes.get("/preview/:token/*", async (c) => {
 * It mirrors the iframe's sandbox attribute in frame.ts; keep the two lists the same.
 */
 var ARTIFACT_CSP = "sandbox allow-scripts allow-forms allow-popups";
-/** Streams one stored file. `cacheable` is only ever true for a public artifact. */
+/**
+* Streams one stored file. `cacheable` is only ever true for a public artifact.
+*
+* Supports conditional requests (ETag / If-None-Match -> 304) and byte ranges (-> 206), which
+* media elements need in order to seek; Safari will not play video at all without ranges.
+* @param {Ctx} c
+*/
 async function serveFile(c, artifactId, path, cacheable) {
-	const file = await c.env.DB.prepare("SELECT r2_key, content_type FROM artifact_files WHERE artifact_id = ? AND path = ?").bind(artifactId, path).first();
+	const file = /** @type {Pick<FileRow, "r2_key" | "content_type"> | null} */ (await c.env.DB.prepare("SELECT r2_key, content_type FROM artifact_files WHERE artifact_id = ? AND path = ?").bind(artifactId, path).first());
 	if (!file) return notFound(c);
-	const obj = await c.env.BUCKET.get(file.r2_key);
-	if (!obj) return notFound(c);
-	return c.body(obj.body, 200, {
+	/** @type {Record<string, string>} */
+	const headers = {
 		"content-type": file.content_type,
 		"x-content-type-options": "nosniff",
 		"content-security-policy": ARTIFACT_CSP,
-		"cache-control": cacheable ? "public, max-age=60" : "no-store"
-	});
+		"cache-control": cacheable ? "public, max-age=60" : "private, no-cache",
+		"accept-ranges": "bytes"
+	};
+	const ifNoneMatch = c.req.header("if-none-match");
+	const rangeHeader = c.req.header("range");
+	/** @type {{ offset: number, length: number } | null} */
+	let range = null;
+	if (ifNoneMatch || rangeHeader) {
+		const head = await c.env.BUCKET.head(file.r2_key);
+		if (!head) return notFound(c);
+		headers.etag = head.httpEtag;
+		if (ifNoneMatch && etagMatches(ifNoneMatch, head.httpEtag)) return c.body(null, 304, headers);
+		const ifRange = c.req.header("if-range");
+		if (rangeHeader && (!ifRange || ifRange === head.httpEtag)) {
+			const parsed = parseRange(rangeHeader, head.size);
+			if (parsed === "unsatisfiable") return c.body(null, 416, {
+				...headers,
+				"content-range": `bytes */${head.size}`
+			});
+			range = parsed;
+		}
+	}
+	const obj = await c.env.BUCKET.get(file.r2_key, range ? { range } : void 0);
+	if (!obj) return notFound(c);
+	headers.etag = obj.httpEtag;
+	if (range) {
+		headers["content-range"] = `bytes ${range.offset}-${range.offset + range.length - 1}/${obj.size}`;
+		headers["content-length"] = String(range.length);
+		return c.body(obj.body, 206, headers);
+	}
+	headers["content-length"] = String(obj.size);
+	return c.body(obj.body, 200, headers);
+}
+/**
+* One byte range ("bytes=a-b", "bytes=a-", "bytes=-n") against a file of `size` bytes. Returns
+* `{ offset, length }`, "unsatisfiable" (-> 416), or null for anything we do not serve as a range
+* (multiple ranges, other units, malformed) — the caller then sends the whole file, as RFC 9110 allows.
+*/
+function parseRange(header, size) {
+	const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+	if (!m || m[1] === "" && m[2] === "") return null;
+	if (m[1] === "") {
+		const suffix = Number(m[2]);
+		if (suffix === 0 || size === 0) return "unsatisfiable";
+		const length = Math.min(suffix, size);
+		return {
+			offset: size - length,
+			length
+		};
+	}
+	const start = Number(m[1]);
+	const end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+	if (start >= size) return "unsatisfiable";
+	if (end < start) return null;
+	return {
+		offset: start,
+		length: end - start + 1
+	};
+}
+/** Weak comparison of an If-None-Match list against one ETag. */
+function etagMatches(header, etag) {
+	const bare = (t) => t.trim().replace(/^W\//, "");
+	return header.trim() === "*" || header.split(",").some((t) => bare(t) === bare(etag));
 }
 /** What the unlock screen may show before a password: only that a locked artifact exists, and its title. */
 publicRoutes.get("/api/public/artifacts/:id", async (c) => {

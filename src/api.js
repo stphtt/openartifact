@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { contentTypeFor, isKnownContentType, isZip, keyFor, normalizePath, parseBundle, prefixFor } from "./bundle.js";
-import { hashPassword, sign } from "./crypto.js";
+import { hashPassword, passwordIterations, sign } from "./crypto.js";
+import { DIR_COLUMNS, ancestorDirs, descendantDirIds, dirDepth, subtreeHeight, updateDirPlacement } from "./dirs.js";
 import { newId } from "./ids.js";
 import { PREVIEW_TTL_MS } from "./public.js";
 import { chunks, deleteAllFiles, deleteKeys } from "./storage.js";
 import { isName, isSecret } from "./validate.js";
-import { DIR_COLUMNS, ancestorDirs, descendantDirIds, dirDepth, ownedSharedKey, subtreeHeight, updateDirPlacement } from "./sharedKeys.js";
+import { ownedSharedKey } from "./sharedKeys.js";
 
 var MAX_TITLE = 300;
 var VISIBILITIES = {
@@ -13,6 +14,7 @@ var VISIBILITIES = {
 	public: true,
 	password: true
 };
+/** @param {Ctx} c */
 async function resolveVisibility(c, visibility, password, sharedKeyId, current) {
 	if (typeof visibility !== "string" || !VISIBILITIES[visibility]) return {
 		ok: false,
@@ -66,7 +68,7 @@ async function resolveVisibility(c, visibility, password, sharedKeyId, current) 
 	if (typeof password === "string" && password !== "") return {
 		ok: true,
 		visibility: vis,
-		password_hash: await hashPassword(password),
+		password_hash: await hashPassword(password, passwordIterations(c.env)),
 		shared_key_id: null
 	};
 	if (!hasPassword && (current.password_hash || current.shared_key_id)) return {
@@ -81,21 +83,23 @@ async function resolveVisibility(c, visibility, password, sharedKeyId, current) 
 		error: "password required for password visibility"
 	};
 }
-/** Dir if it exists AND the caller owns it; null otherwise. Admin grants user management only, never access to other users' content. */
+/** Dir if it exists AND the caller owns it; null otherwise. Admin grants user management only, never access to other users' content. @param {Ctx} c */
 async function ownedDir(c, dirId) {
+	if (typeof dirId !== "string") return null;
 	const row = await c.env.DB.prepare("SELECT * FROM dirs WHERE id = ?").bind(dirId).first();
 	const user = c.get("user");
 	if (!row || row.user_id !== user.id) return null;
 	return row;
 }
-/** Artifact (joined with its dir's owner and, if attached, its shared key's name) if the caller owns it; null otherwise. */
+/** Artifact (joined with its dir's owner and, if attached, its shared key's name) if the caller owns it; null otherwise. @param {Ctx} c */
 async function ownedArtifact(c, id) {
+	if (typeof id !== "string") return null;
 	const row = await c.env.DB.prepare("SELECT a.*, d.user_id, k.name AS shared_key_name FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.id = ?").bind(id).first();
 	const user = c.get("user");
 	if (!row || row.user_id !== user.id) return null;
 	return row;
 }
-/** The caller's Home. Every user is seeded with one; its absence is a broken invariant, not a client mistake. */
+/** The caller's Home. Every user is seeded with one; its absence is a broken invariant, not a client mistake. @param {Ctx} c */
 async function homeDir(c) {
 	return c.env.DB.prepare("SELECT * FROM dirs WHERE user_id = ? AND is_home = 1").bind(c.get("user").id).first();
 }
@@ -111,7 +115,7 @@ function withSharedKey(row) {
 	};
 }
 var ARTIFACT_LIST_COLUMNS = "a.id, a.title, a.visibility, a.revision, a.content_updated_at, a.size, a.shared_key_id, k.name AS shared_key_name, (SELECT COUNT(*) FROM artifact_files f WHERE f.artifact_id = a.id) AS files";
-var dirApi = new Hono();
+var dirApi = /** @type {Hono<AppEnv>} */ (new Hono());
 function dirSummary(r) {
 	return {
 		id: r.id,
@@ -169,7 +173,7 @@ dirApi.get("/:id/stats", async (c) => {
 			key_pattern: "artifacts/<artifactId>/<path>",
 			d1_table: "artifact_files"
 		},
-		total_bytes: results.reduce((n, a) => n + a.size, 0),
+		total_bytes: results.reduce((n, a) => n + Number(a.size), 0),
 		artifacts: results.map((a) => ({
 			...withSharedKey(a),
 			files: (filesByArtifact.get(a.id) ?? []).map(({ path, r2_key, size, content_type }) => ({
@@ -185,6 +189,7 @@ dirApi.post("/", async (c) => {
 	const body = await c.req.json().catch(() => null);
 	if (!body?.name) return c.json({ error: "name required" }, 400);
 	if (!isName(body.name)) return c.json({ error: "invalid name" }, 400);
+	if (body.parent_id != null && typeof body.parent_id !== "string") return c.json({ error: "invalid parent_id" }, 400);
 	let parent;
 	if (body.parent_id == null) {
 		parent = await homeDir(c);
@@ -212,6 +217,7 @@ dirApi.patch("/:id", async (c) => {
 		if ("parent_id" in body) return c.json({ error: "the Home dir cannot be moved" }, 400);
 	}
 	if (body.name !== void 0 && body.name !== null && !isName(body.name)) return c.json({ error: "invalid name" }, 400);
+	if (body.parent_id != null && typeof body.parent_id !== "string") return c.json({ error: "invalid parent_id" }, 400);
 	const name = body.name ?? dir.name;
 	let parentId = dir.parent_id;
 	if ("parent_id" in body) {
@@ -253,7 +259,7 @@ dirApi.delete("/:id", async (c) => {
 	await c.env.DB.prepare("DELETE FROM dirs WHERE id = ?").bind(dir.id).run();
 	return c.body(null, 204);
 });
-/** Body → entries: a zip is unpacked, anything else is index.html. Caps are checked before any write. */
+/** Body → entries: a zip is unpacked, anything else is index.html. Caps are checked before any write. @returns {ParsedBundle} */
 function entriesFromBody(body) {
 	const bytes = new Uint8Array(body);
 	if (bytes.length > 52428800) return {
@@ -277,12 +283,13 @@ function entriesFromBody(body) {
 		total: bytes.length
 	};
 }
-/** Every content change funnels through here, so revision and content_updated_at cannot disagree. */
+/** Every content change funnels through here, so revision and content_updated_at cannot disagree. @param {Ctx} c */
 function recomputeSize(c, artifactId) {
 	return c.env.DB.prepare("UPDATE artifacts SET size = (SELECT COALESCE(SUM(size), 0) FROM artifact_files WHERE artifact_id = ?), content_updated_at = datetime('now'), revision = revision + 1 WHERE id = ?").bind(artifactId, artifactId);
 }
+/** @param {Ctx} c @returns {Promise<FileRow[]>} */
 async function fileRows(c, artifactId) {
-	const { results } = await c.env.DB.prepare("SELECT * FROM artifact_files WHERE artifact_id = ? ORDER BY path").bind(artifactId).all();
+	const { results } = /** @type {D1Result<FileRow>} */ (await c.env.DB.prepare("SELECT * FROM artifact_files WHERE artifact_id = ? ORDER BY path").bind(artifactId).all());
 	return results;
 }
 /**
@@ -293,6 +300,7 @@ async function fileRows(c, artifactId) {
 *
 * On a put failure only objects that did not exist before this call are removed: a key that was
 * overwritten still has a row pointing at it, and deleting it would break a file that was fine.
+* @param {Ctx} c
 */
 async function writeFiles(c, artifactId, entries, replaceAll = false) {
 	const existing = await fileRows(c, artifactId);
@@ -321,7 +329,7 @@ async function writeFiles(c, artifactId, entries, replaceAll = false) {
 	]);
 	if (stale.length > 0) await deleteKeys(c.env.BUCKET, stale.map((f) => f.r2_key)).catch((e) => console.error("stale object cleanup failed", e));
 }
-/** The path after "/files/" in the request, decoded and validated. */
+/** The path after "/files/" in the request, decoded and validated. @param {Ctx} c */
 function filePathParam(c) {
 	const raw = c.req.path.slice(c.req.path.indexOf("/files/") + 7);
 	let decoded;
@@ -338,7 +346,7 @@ function filePathParam(c) {
 		path: normalizePath(decoded)
 	};
 }
-/** Creates an artifact from the request body inside `dir`, which the caller has already resolved as owned. */
+/** Creates an artifact from the request body inside `dir`, which the caller has already resolved as owned. @param {Ctx} c */
 async function uploadInto(c, dir) {
 	const sharedKeyName = c.req.query("shared_key");
 	let sharedKeyId;
@@ -375,7 +383,7 @@ dirApi.post("/:id/artifacts", async (c) => {
 	if (!dir) return c.json({ error: "not found" }, 404);
 	return uploadInto(c, dir);
 });
-var artifactApi = new Hono();
+var artifactApi = /** @type {Hono<AppEnv>} */ (new Hono());
 /** Dirless upload: lands in the caller's Home, so a fresh account or bot token can publish without creating a dir first. */
 artifactApi.post("/", async (c) => {
 	const home = await homeDir(c);
@@ -463,7 +471,7 @@ artifactApi.delete("/:id/files/*", async (c) => {
 	if (path === "index.html") return c.json({ error: "index.html cannot be deleted; delete the artifact" }, 400);
 	const row = await c.env.DB.prepare("SELECT r2_key FROM artifact_files WHERE artifact_id = ? AND path = ?").bind(a.id, path).first();
 	if (!row) return c.json({ error: "not found" }, 404);
-	await c.env.BUCKET.delete(row.r2_key);
+	await c.env.BUCKET.delete(String(row.r2_key));
 	await c.env.DB.batch([c.env.DB.prepare("DELETE FROM artifact_files WHERE artifact_id = ? AND path = ?").bind(a.id, path), recomputeSize(c, a.id)]);
 	return c.body(null, 204);
 });
@@ -477,6 +485,7 @@ artifactApi.patch("/:id", async (c) => {
 		shared_key_id: a.shared_key_id
 	});
 	if (!vis.ok) return vis.status === 404 ? c.json({ error: "not found" }, 404) : c.json({ error: vis.error }, 400);
+	if (body.dir_id !== void 0 && body.dir_id !== null && typeof body.dir_id !== "string") return c.json({ error: "invalid dir_id" }, 400);
 	let dirId = a.dir_id;
 	if (body.dir_id && body.dir_id !== a.dir_id) {
 		const target = await ownedDir(c, body.dir_id);
@@ -484,7 +493,6 @@ artifactApi.patch("/:id", async (c) => {
 		dirId = target.id;
 	}
 	if (body.title !== void 0 && body.title !== null && (typeof body.title !== "string" || body.title.length > MAX_TITLE)) return c.json({ error: "invalid title" }, 400);
-	if (body.dir_id !== void 0 && body.dir_id !== null && typeof body.dir_id !== "string") return c.json({ error: "invalid dir_id" }, 400);
 	const title = body.title ?? a.title;
 	await c.env.DB.prepare("UPDATE artifacts SET title = ?, dir_id = ?, visibility = ?, password_hash = ?, shared_key_id = ? WHERE id = ?").bind(title, dirId, vis.visibility, vis.password_hash, vis.shared_key_id, a.id).run();
 	return c.json({
