@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_BUNDLE_BYTES, MAX_HTML_BYTES, passwordChangeError, replaceFileError } from './validate';
+import { MAX_BUNDLE_BYTES, MAX_HTML_BYTES, newPasswordError, passwordChangeError, replaceFileError } from './validate';
 
 describe('replaceFileError', () => {
 	it('checks type and size', () => {
@@ -18,5 +18,13 @@ describe('passwordChangeError', () => {
 		expect(passwordChangeError({ current: 'a', next: 'short', confirm: 'short' })).toBe('New password must be at least 8 characters');
 		expect(passwordChangeError({ current: 'a', next: 'abcdefgh', confirm: 'abcdefgx' })).toBe('Passwords do not match');
 		expect(passwordChangeError({ current: 'a', next: 'abcdefgh', confirm: 'abcdefgh' })).toBeNull();
+	});
+});
+
+describe('newPasswordError', () => {
+	it('requires 8 characters', () => {
+		expect(newPasswordError('')).toBe('Password must be at least 8 characters');
+		expect(newPasswordError('1234567')).toBe('Password must be at least 8 characters');
+		expect(newPasswordError('12345678')).toBeNull();
 	});
 });

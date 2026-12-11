@@ -14,3 +14,7 @@ export function passwordChangeError(f: { current: string; next: string; confirm:
 	if (f.next !== f.confirm) return 'Passwords do not match';
 	return null;
 }
+
+export function newPasswordError(password: string): string | null {
+	return password.length < 8 ? 'Password must be at least 8 characters' : null;
+}
