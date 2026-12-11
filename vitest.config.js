@@ -16,5 +16,5 @@ export default defineConfig(async () => ({
 			},
 		}),
 	],
-	test: { setupFiles: ["./test/setup.js"] },
+	test: { include: ["test/**/*.test.js"], setupFiles: ["./test/setup.js"] },
 }));
