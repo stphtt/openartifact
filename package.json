@@ -7,7 +7,7 @@
     "dev": "vite",
     "deploy": "vite build && wrangler deploy",
     "test": "vite build && vitest run && vitest run -c vitest.web.config.ts --passWithNoTests",
-    "lint": "eslint . && oxlint",
+    "lint": "eslint . && oxlint --deny-warnings",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc && tsc -p web/tsconfig.json",
     "check": "npm run lint && npm run typecheck && npm test",
