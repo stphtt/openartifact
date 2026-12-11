@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { api } from '../api/client';
 import { ensureSession } from '../api/session';
-import { UsersPage, UsersPageSkeleton } from '../pages/UsersPage';
+import { UsersPage } from '../pages/UsersPage';
+import { UsersPageSkeleton } from '../pages/UsersPageSkeleton';
 import { NotFound } from '../ui/NotFound';
 import { PageError } from '../ui/PageError';
 

@@ -75,8 +75,10 @@ Behaviour changes from the old app:
 - Page titles read `<screen or item name> · openartifact`.
 - The unused lazy chunk and three unused API methods were not carried over.
 
-First-load JavaScript, gzipped: old bundle 247 KB; new `/login` 454 KB, new `/admin` 483 KB
-(`/login` loads no admin route chunk; measured as transferred bytes with a headless browser against `wrangler dev` on the built output). The new first load is larger than the old one (the entry chunk is 449 KB gzipped).
+First-load JavaScript, gzipped, as transferred (headless Chrome against `wrangler dev` on the built output): old bundle
+247 KB (every screen); new `/login` 303 KB, `/unlock/<id>` 302 KB, `/admin` 505 KB. `/login` and `/unlock` load no admin code.
+The 257 KB entry chunk is React DOM, TanStack Router and the Astryx runtime (layer, gesture, theme, toast) that every
+screen needs; `/login` is about 56 KB above the old all-in-one bundle, and `/admin` pulls the shell, menus and tables on top.
 
 ## Checks
 

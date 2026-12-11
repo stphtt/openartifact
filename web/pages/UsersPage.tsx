@@ -2,8 +2,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { VStack } from '@astryxdesign/core/VStack';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { NewTokenDialog } from '../account/NewTokenDialog';
@@ -22,16 +20,6 @@ import type { UserDialogState } from '../users/userMenu';
 import { UserRows, UsersTable } from '../users/UsersTable';
 
 const route = getRouteApi('/admin/users');
-
-export function UsersPageSkeleton() {
-	return (
-		<VStack gap={4} padding={6}>
-			<Skeleton width="30%" height="2rem" />
-			<Skeleton height="3rem" />
-			<Skeleton height="3rem" />
-		</VStack>
-	);
-}
 
 export function UsersPage() {
 	const users = route.useLoaderData();

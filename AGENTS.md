@@ -13,7 +13,8 @@ rebuilt from scratch as TypeScript. Consequences:
 
 - `src/*.js` is compiled output split back into modules: plain JavaScript (type-checked through
   JSDoc and `src/env.d.ts`, not TypeScript), `var` declarations, bundler leftovers such as `THIRTY_DAYS$1` and `/* @__PURE__ */`. Comments mention
-  `.ts` files and `web/index.css`; those no longer exist.
+  `.ts` files and `web/index.css`; those no longer exist. (This applies to the Worker's comments only;
+  `web/` is real TypeScript source.)
 - `public/` holds only static files copied verbatim into the build (`_headers`, `favicon.svg`, `logo.svg`).
   The frontend source is `web/`; `dist/` is build output and is not committed.
 - `.recovered/` is the untouched deployed bundle and the split script (which writes to

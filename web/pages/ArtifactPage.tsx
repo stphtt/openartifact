@@ -1,7 +1,4 @@
-import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout';
-import { Heading } from '@astryxdesign/core/Heading';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { ArtifactDialogs } from '../artifacts/ArtifactDialogs';
@@ -16,30 +13,6 @@ import { displayTitle } from '../lib/format';
 import { ancestorIds } from '../lib/tree';
 
 const route = getRouteApi('/admin/d/$dirId/a/$artifactId');
-
-export function ArtifactPageSkeleton() {
-	return (
-		<Layout
-			height="fill"
-			padding={0}
-			header={
-				<LayoutHeader hasDivider>
-					<VStack gap={2}>
-						<Heading level={4} accessibilityLevel={1}>
-							…
-						</Heading>
-						<Skeleton width={180} height={16} />
-					</VStack>
-				</LayoutHeader>
-			}
-			content={
-				<LayoutContent padding={0} isScrollable={false}>
-					<Skeleton height="100%" radius="none" />
-				</LayoutContent>
-			}
-		/>
-	);
-}
 
 export function ArtifactPage() {
 	const { artifact, fetchedAt } = route.useLoaderData();

@@ -5,7 +5,6 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { VStack } from '@astryxdesign/core/VStack';
 import { getRouteApi } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
@@ -26,16 +25,6 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { canCreateSubDir } from '../lib/tree';
 
 const route = getRouteApi('/admin/d/$dirId/');
-
-export function DirPageSkeleton() {
-	return (
-		<VStack gap={4} padding={6}>
-			<Skeleton width="30%" height="2rem" />
-			<Skeleton height="3.5rem" />
-			<Skeleton height="12rem" />
-		</VStack>
-	);
-}
 
 export function DirPage() {
 	const { dir, ancestors, children, artifacts } = route.useLoaderData();

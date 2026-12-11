@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { ApiError, api } from '../api/client';
-import { ArtifactPage, ArtifactPageSkeleton } from '../pages/ArtifactPage';
+import { ArtifactPage } from '../pages/ArtifactPage';
+import { ArtifactPageSkeleton } from '../pages/ArtifactPageSkeleton';
 import { NotFound } from '../ui/NotFound';
 import { PageError } from '../ui/PageError';
 

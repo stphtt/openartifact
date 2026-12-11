@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { ApiError, api } from '../api/client';
-import { DirPage, DirPageSkeleton } from '../pages/DirPage';
+import { DirPage } from '../pages/DirPage';
+import { DirPageSkeleton } from '../pages/DirPageSkeleton';
 import { NotFound } from '../ui/NotFound';
 import { PageError } from '../ui/PageError';
 
