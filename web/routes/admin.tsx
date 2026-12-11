@@ -3,6 +3,7 @@ import { ensureSession } from '../api/session';
 import { loadDirs } from '../hooks/useDirs';
 import { AdminError } from '../ui/AdminError';
 import { NotFound } from '../ui/NotFound';
+import { Splash } from '../ui/Splash';
 import { Shell } from '../ui/Shell';
 
 export const Route = createFileRoute('/admin')({
@@ -11,6 +12,10 @@ export const Route = createFileRoute('/admin')({
 		if (!user) throw redirect({ to: '/login', search: { next: location.pathname + location.searchStr }, replace: true });
 	},
 	loader: loadDirs,
+	// Show the spinner for loads slower than 200ms (the default is 1s, which leaves a blank screen), and keep it up long enough not to flash.
+	pendingComponent: Splash,
+	pendingMs: 200,
+	pendingMinMs: 400,
 	component: () => (
 		<Shell>
 			<Outlet />
