@@ -17,10 +17,18 @@ describe('userMenuItems', () => {
 		expect(labels(u(2, false), 1)).toEqual(['Reset password', 'Make administrator', 'divider', 'Delete user']);
 		expect(labels(u(2, true), 1)).toEqual(['Reset password', 'Remove administrator', 'divider', 'Delete user']);
 	});
-	it('hides role and delete on your own row', () => {
-		expect(labels(u(1, true), 1)).toEqual(['Reset password']);
+	it('hides reset password, role and delete on your own row', () => {
+		expect(labels(u(1, true), 1)).toEqual([]);
 	});
 	it('puts token items first on mobile', () => {
-		expect(labels(u(1, true), 1, true)).toEqual(['Tokens · 2', 'New token', 'Reset password']);
+		expect(labels(u(1, true), 1, true)).toEqual(['Tokens · 2', 'New token']);
+		expect(labels(u(2, false), 1, true)).toEqual([
+			'Tokens · 2',
+			'New token',
+			'Reset password',
+			'Make administrator',
+			'divider',
+			'Delete user',
+		]);
 	});
 });

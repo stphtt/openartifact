@@ -61,14 +61,26 @@ export function AddArtifactDialog({ dir, onClose }: { dir: Dir; onClose(): void 
 								onCopy={() => toast.info('Instructions copied')}
 							/>
 							<Text type="supporting" color="secondary">
-								Server URL and token come from the environment — set them up on the <Link href="/admin/agent">For agents</Link> page.{' '}
+								Server URL and token come from the environment — set them up on the{' '}
+								<Link href="/admin/agent" type="supporting" color="primary" hasUnderline>
+									For agents
+								</Link>{' '}
+								page.{' '}
 								{user?.is_admin ? (
 									<>
-										Mint a token on the <Link href="/admin/users">Users</Link> page; it is shown once.
+										Mint a token on the{' '}
+										<Link href="/admin/users" type="supporting" color="primary" hasUnderline>
+											Users
+										</Link>{' '}
+										page; it is shown once.
 									</>
 								) : (
 									<>
-										Mint a bot token in <Link href="/admin/settings">Settings</Link>; it is shown once.
+										Mint a bot token in{' '}
+										<Link href="/admin/settings" type="supporting" color="primary" hasUnderline>
+											Settings
+										</Link>
+										; it is shown once.
 									</>
 								)}
 							</Text>

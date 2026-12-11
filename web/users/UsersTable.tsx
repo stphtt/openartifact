@@ -50,13 +50,17 @@ export function UsersTable({ users, meId, open }: Props) {
 					header: '',
 					width: pixel(330),
 					align: 'end',
-					renderCell: (u) => (
-						<HStack gap={2} vAlign="center" hAlign="end">
-							<Button variant="ghost" size="sm" label={`Tokens · ${u.token_count}`} onClick={() => open({ kind: 'tokens', user: u })} />
-							<Button variant="secondary" size="sm" label="New token" onClick={() => open({ kind: 'newToken', user: u })} />
-							<MoreMenu size="sm" label={`Actions for ${u.username}`} alignment="end" items={userMenuItems(u, meId, open)} />
-						</HStack>
-					),
+					renderCell: (u) => {
+						// Your own row has no menu items on desktop (see userMenuItems), so it has no menu.
+						const items = userMenuItems(u, meId, open);
+						return (
+							<HStack gap={2} vAlign="center" hAlign="end">
+								<Button variant="ghost" size="sm" label={`Tokens · ${u.token_count}`} onClick={() => open({ kind: 'tokens', user: u })} />
+								<Button variant="secondary" size="sm" label="New token" onClick={() => open({ kind: 'newToken', user: u })} />
+								{items.length > 0 ? <MoreMenu size="sm" label={`Actions for ${u.username}`} alignment="end" items={items} /> : null}
+							</HStack>
+						);
+					},
 				},
 			]}
 		/>
