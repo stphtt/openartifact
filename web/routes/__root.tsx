@@ -1,4 +1,9 @@
-import { createRootRoute } from '@tanstack/react-router';
+import { createRootRoute, Outlet } from '@tanstack/react-router';
+import { NotFound } from '../ui/NotFound';
+import { RootError } from '../ui/RootError';
 
-// Placeholder root route; the router is mounted by a later task. It exists so the route generator has a root.
-export const Route = createRootRoute();
+export const Route = createRootRoute({
+	component: Outlet,
+	errorComponent: ({ error }) => <RootError error={error} />,
+	notFoundComponent: () => <NotFound variant="public" />,
+});
