@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { api } from '../api/client';
 import { ensureSession } from '../api/session';
+import { keepOnReload } from '../hooks/useDirs';
 import { UsersPage } from '../pages/UsersPage';
 import { UsersPageSkeleton } from '../pages/UsersPageSkeleton';
 import { NotFound } from '../ui/NotFound';
@@ -12,7 +13,8 @@ export const Route = createFileRoute('/admin/users')({
 		const user = await ensureSession();
 		if (!user?.is_admin) throw notFound();
 	},
-	loader: { handler: () => api.users(), staleReloadMode: 'blocking' },
+	// A failed reload keeps the page's data; useRefresh toasts the error.
+	loader: { handler: ({ cause }) => keepOnReload('users', {}, cause, () => api.users()), staleReloadMode: 'blocking' },
 	pendingComponent: UsersPageSkeleton,
 	pendingMs: 200,
 	pendingMinMs: 300,

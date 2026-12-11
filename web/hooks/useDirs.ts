@@ -1,50 +1,42 @@
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { api, errorMessage } from '../api/client';
+import { ApiError, api, errorMessage } from '../api/client';
 import { getSession } from '../api/session';
+import { createLastGood, type LoadCause } from '../lib/lastGood';
 import type { Dir } from '../lib/types';
 import { useAppToast } from './useAppToast';
 
 const adminRoute = getRouteApi('/admin');
 
-let lastGood: { userId: number | undefined; dirs: Dir[] } | null = null;
-let refreshError: unknown = null;
+// A network failure or a server error is worth riding out; a 4xx (gone, signed out, forbidden) is an answer and must reach the route.
+const reloads = createLastGood((e) => !(e instanceof ApiError && e.status < 500));
 
 /**
- * The /admin loader. A failed reload keeps the last good list (so the page stays on screen) and records the
- * error for `useRefresh` to toast. Only a failed first load throws, which shows the route's error view.
+ * Wraps an admin page loader so a failed reload keeps the page's data on screen and records the error for `useRefresh` to toast.
+ * `slot` names the route; `params` are the route params the data depends on. The session user id is part of the key, so one user
+ * never gets another's data. A failed first load still throws, which shows the route's error view.
  */
-export async function loadDirs(): Promise<Dir[]> {
-	const userId = getSession()?.id;
-	try {
-		const dirs = await api.dirs();
-		lastGood = { userId, dirs };
-		refreshError = null;
-		return dirs;
-	} catch (e) {
-		if (lastGood && lastGood.userId === userId) {
-			refreshError = e;
-			return lastGood.dirs;
-		}
-		throw e;
-	}
+export function keepOnReload<T>(slot: string, params: Record<string, string>, cause: LoadCause, fn: () => Promise<T>): Promise<T> {
+	return reloads.load(slot, JSON.stringify([getSession()?.id ?? null, params]), cause, fn);
+}
+
+/** The /admin loader. */
+export function loadDirs({ cause }: { cause: LoadCause }): Promise<Dir[]> {
+	return keepOnReload('dirs', {}, cause, () => api.dirs());
 }
 
 export function useDirs(): Dir[] {
 	return adminRoute.useLoaderData();
 }
 
-/** Reloads the dir list. On failure the current data stays and an error toast is shown. */
+/** Reloads the dir list and the page's data. On failure the current data stays and one error toast is shown. */
 export function useRefresh(): () => Promise<void> {
 	const router = useRouter();
 	const toast = useAppToast();
 	return useCallback(async () => {
-		refreshError = null;
+		reloads.takeError();
 		await router.invalidate();
-		if (refreshError !== null) {
-			const message = errorMessage(refreshError);
-			refreshError = null;
-			toast.error(message);
-		}
+		const error = reloads.takeError();
+		if (error !== null) toast.error(errorMessage(error));
 	}, [router, toast]);
 }
