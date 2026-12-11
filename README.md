@@ -52,7 +52,7 @@ The code in `src/` is no longer identical to the deployed Worker
 The SPA was rebuilt from source in `web/` as TypeScript with Astryx components; the Worker API is unchanged.
 Same URLs, same localStorage keys, same copy except where listed here.
 
-New screens and actions: change password (Settings), your own API tokens (account menu and Settings),
+New screens and actions: change password (Settings), your own API tokens (Settings),
 and admin password reset, role change and delete on the Users page.
 
 Behaviour changes from the old app:
@@ -76,7 +76,7 @@ Behaviour changes from the old app:
 - The unused lazy chunk and three unused API methods were not carried over.
 
 First-load JavaScript, gzipped: old bundle 247 KB; new `/login` 454 KB, new `/admin` 483 KB
-(`/login` loads no admin route chunk; measured as transferred bytes with a headless browser against `wrangler dev` on the built output). The new first load is larger than the old one, mostly the Astryx runtime in the entry chunk.
+(`/login` loads no admin route chunk; measured as transferred bytes with a headless browser against `wrangler dev` on the built output). The new first load is larger than the old one (the entry chunk is 449 KB gzipped).
 
 ## Checks
 
