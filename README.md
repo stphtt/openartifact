@@ -45,6 +45,8 @@ The code in `src/` is no longer identical to the deployed Worker
 - Empty files in a zip are kept.
 - Usernames are unique regardless of case (migration `0009`).
 - Ids are drawn without modulo bias. The PBKDF2 work factor can be raised with a `PBKDF2_ITERATIONS` var (default stays 100,000); a login re-hashes passwords stored with fewer iterations.
+- The 404 page for a dead or private share link carries the same security headers as every other page (`src/securityHeaders.js`).
+- Missing files under `/assets/*` answer `404` instead of the app shell with a one-year cache.
 - New endpoints: `POST /api/me/password`, `GET|POST /api/me/tokens`, `DELETE /api/me/tokens/:id`, `PATCH|DELETE /api/users/:id`.
 
 ## Frontend rebuild (2026-12-11)
@@ -85,9 +87,8 @@ First-load JavaScript, gzipped, as transferred (headless Chrome against `wrangle
 The 257 KB entry chunk is React DOM, TanStack Router and the Astryx runtime (layer, gesture, theme, toast) that every
 screen needs; `/login` is about 56 KB above the old all-in-one bundle, and `/admin` pulls the shell, menus and tables on top.
 
-Owner follow-up: a miss under `/assets/*` falls through to the SPA fallback and answers `200 text/html` with the
-`immutable` cache header from `public/_headers`. The reload-once guard above recovers the tab, but the Worker should answer
-404 for unknown `/assets/*` paths (a `src/` change, out of scope for the frontend rebuild).
+`/assets/*` runs through the Worker (`src/assets.js`): a hit gets the one-year immutable cache, a miss is a real
+`404` with `no-store`, so a tab left open across a deploy can never cache the app shell under an old chunk name.
 
 ## Checks
 

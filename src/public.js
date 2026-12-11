@@ -4,6 +4,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { cookieOptions, getAuthUser, rateLimited } from "./auth.js";
 import { sign, unsign, verifyPassword } from "./crypto.js";
 import { renderFrame } from "./frame.js";
+import { SECURITY_HEADERS } from "./securityHeaders.js";
 
 var THIRTY_DAYS = 2592e3;
 /** Preview tokens are minted per page load; a stale tab just reloads to get a fresh one. */
@@ -38,6 +39,7 @@ async function notFound(c) {
 	return new Response(shell.body, {
 		status: 404,
 		headers: {
+			...SECURITY_HEADERS,
 			"content-type": "text/html; charset=utf-8",
 			"cache-control": "no-store"
 		}

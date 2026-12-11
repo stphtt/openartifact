@@ -63,6 +63,8 @@ Worker (`src/`):
 | `src/sharedKeys.js` | Shared-key API |
 | `src/dirs.js` | Recursive dir helpers (depth, ancestors, descendants, guarded move) |
 | `src/storage.js` | Chunked D1/R2 deletes |
+| `src/assets.js` | `/assets/*` through the Worker: hits get the immutable cache, misses a real 404 (not the SPA shell) |
+| `src/securityHeaders.js` | Headers for responses the Worker builds; must match the `/*` rule in `public/_headers` |
 | `src/crypto.js`, `ids.js`, `validate.js` | PBKDF2, HMAC signing, ids, input checks |
 | `src/env.d.ts` | Shared types: `Ctx`, `AppEnv`, row shapes, bindings `wrangler types` cannot see |
 
@@ -103,6 +105,8 @@ Security:
 - Artifact HTML is untrusted and served from the app's own origin. Every stored file must go out
   through `serveFile` with the `sandbox` CSP, and the viewer iframe must keep a matching `sandbox`
   attribute. Neither may gain `allow-same-origin`.
+- `public/_headers` only reaches files served straight from the asset layer. Any HTML the Worker
+  builds itself (such as the 404 shell) must add `SECURITY_HEADERS` from `src/securityHeaders.js`.
 - Ownership is checked through `ownedDir`, `ownedArtifact` and `ownedSharedKey`. Being an admin
   grants user management only, never access to another user's content.
 - Missing and forbidden resources both answer `404 {"error":"not found"}`. Do not reveal existence.
