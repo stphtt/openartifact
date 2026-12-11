@@ -21,6 +21,15 @@ describe('publishSnippet', () => {
 		);
 		expect(publishSnippet({ dir: home, visibility: 'password', password: '' })).toContain('password=<password>');
 	});
+	it('keeps a dir name with line breaks on its comment line', () => {
+		for (const name of ['x\nrm -rf ~', 'x\r\nrm -rf ~', 'x\rrm -rf ~', 'x\u2028rm -rf ~', 'x\u2029rm -rf ~']) {
+			const s = publishSnippet({ dir: { id: 'D', name, is_home: false }, visibility: 'private', password: '' });
+			expect(s.split(/\r\n|[\n\r\u2028\u2029]/).some((line) => line.trimStart().startsWith('rm'))).toBe(false);
+			expect(s.split('\n')[0]).toBe('# Publish an artifact to openartifact, into the dir “x rm -rf ~”.');
+		}
+		const s = publishSnippet({ dir: { id: 'D', name: 'a\t\u0000\u007fb', is_home: false }, visibility: 'private', password: '' });
+		expect(s.split('\n')[0]).toContain('“a b”');
+	});
 	it('has no trailing slash on /a/<id>', () => {
 		const s = publishSnippet({ dir: home, visibility: 'private', password: '' });
 		expect(s).toContain('"url":"/a/<id>"');

@@ -6,6 +6,15 @@ const VISIBILITY_COMMENT: Record<Visibility, string> = {
 	password: '# ?visibility=password: anyone with the link and this password can open it. The password is part of the URL below.',
 };
 
+/**
+ * The name goes into a `#` comment of a shell script; a line break in it would start a new, executable line.
+ * Control characters (including CR, LF, tab) and the Unicode line/paragraph separators become a single space.
+ */
+function oneLine(name: string): string {
+	// eslint-disable-next-line no-control-regex
+	return name.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ');
+}
+
 export function publishSnippet(o: {
 	dir: { id: string; name: string; is_home: boolean };
 	visibility: Visibility;
@@ -18,7 +27,7 @@ export function publishSnippet(o: {
 			: o.visibility === 'password'
 				? `?visibility=password&password=${o.password ? encodeURIComponent(o.password) : '<password>'}`
 				: '';
-	const target = o.dir.is_home ? 'into your Home dir (the default when no dir is given).' : `into the dir “${o.dir.name}”.`;
+	const target = o.dir.is_home ? 'into your Home dir (the default when no dir is given).' : `into the dir “${oneLine(o.dir.name)}”.`;
 	return [
 		`# Publish an artifact to openartifact, ${target}`,
 		'# An artifact is a folder: index.html at the root plus any assets it references by relative path.',
