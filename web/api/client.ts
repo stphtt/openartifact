@@ -70,7 +70,8 @@ const del: Options = { method: 'DELETE' };
 export const api = {
 	me: () => json<User>('/api/me', { own401: true }),
 	login: (username: string, password: string) => json<User>('/api/login', post({ username, password }, true)),
-	logout: () => empty('/api/logout', post()),
+	// own401: an expired session on logout is already signed out, so the global unauthorized redirect must not fire.
+	logout: () => empty('/api/logout', post(undefined, true)),
 
 	dirs: () => json<Dir[]>('/api/dirs'),
 	dir: (id: string) => json<DirDetail>(`/api/dirs/${id}`),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dir } from './types';
-import { ancestorIds, buildTree, canCreateSubDir, descendantIds, dirDepth, dirMoveTarget, subtreeHeight } from './tree';
+import { ancestorIds, buildTree, canCreateSubDir, descendantIds, dirDepth, dirMoveTarget, expandAncestors, subtreeHeight } from './tree';
 
 const d = (id: string, parent_id: string | null, name = id, is_home = false): Dir => ({
 	id,
@@ -54,5 +54,27 @@ describe('tree', () => {
 		expect(dirMoveTarget(dirs, 'a', 'y')).toEqual({ ok: false, reason: 'Max depth is 5' });
 		// target x depth 2 + height(y)=1 = 3
 		expect(dirMoveTarget(dirs, 'y', 'h')).toEqual({ ok: true });
+	});
+});
+
+describe('expandAncestors', () => {
+	const dirs = [d('h', null, 'Home', true), d('a', 'h'), d('b', 'a'), d('c', 'b')];
+
+	it('leaves the set alone when ancestors are already open (Home default)', () => {
+		const t = new Set<string>();
+		expect(expandAncestors(dirs, 'a', t)).toBe(t);
+		expect(expandAncestors(dirs, null, t)).toBe(t);
+	});
+
+	it('opens collapsed ancestors but not the current dir, without mutating the input', () => {
+		const t = new Set<string>();
+		const next = expandAncestors(dirs, 'c', t);
+		expect([...next].sort()).toEqual(['a', 'b']);
+		expect(t.size).toBe(0);
+	});
+
+	it('reopens a collapsed Home by removing its toggle', () => {
+		const next = expandAncestors(dirs, 'a', new Set(['h']));
+		expect(next.has('h')).toBe(false);
 	});
 });

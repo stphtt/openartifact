@@ -1,3 +1,4 @@
+import { isExpanded } from './storage';
 import type { Dir } from './types';
 
 export type DirNode = Dir & { children: DirNode[] };
@@ -94,4 +95,20 @@ export function dirMoveTarget(dirs: Dir[], movingId: string, targetId: string): 
 	if (targetId === movingId || descendantIds(dirs, movingId).has(targetId)) return { ok: false, reason: "Can't move a dir into itself" };
 	if (dirDepth(dirs, targetId) + subtreeHeight(dirs, movingId) > MAX_DIR_DEPTH) return { ok: false, reason: 'Max depth is 5' };
 	return { ok: true };
+}
+
+/** Toggles after force-expanding every ancestor of `currentId` (not the dir itself). Returns `toggled` itself when nothing changes. */
+export function expandAncestors(dirs: Dir[], currentId: string | null, toggled: Set<string>): Set<string> {
+	if (currentId === null) return toggled;
+	const byId = new Map(dirs.map((d) => [d.id, d]));
+	let next = toggled;
+	for (const id of ancestorIds(dirs, currentId)) {
+		const dir = byId.get(id);
+		if (!dir || isExpanded(dir, next)) continue;
+		if (next === toggled) next = new Set(toggled);
+		// A toggle flips the default, so flipping a collapsed dir makes it expanded.
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+	}
+	return next;
 }

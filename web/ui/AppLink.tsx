@@ -12,7 +12,7 @@ export function AppLink({ href, children, ...rest }: ComponentPropsWithoutRef<'a
 		);
 	}
 	return (
-		<Link to={href as '/'} {...(rest as object)}>
+		<Link to={href as '/'} activeOptions={{ exact: true }} {...(rest as object)}>
 			{children}
 		</Link>
 	);
