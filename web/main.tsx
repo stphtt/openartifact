@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { setUnauthorizedHandler } from './api/client';
 import { setSession } from './api/session';
 import { ThemeModeProvider } from './hooks/useThemeMode';
+import { claimChunkReload } from './lib/storage';
 import { router } from './router';
 import { AppLink } from './ui/AppLink';
 
@@ -15,6 +16,14 @@ setUnauthorizedHandler(() => {
 	if (location.pathname === '/login') return;
 	setSession(null);
 	void router.navigate({ to: '/login', search: { next: location.pathname + location.search + location.hash }, replace: true });
+});
+
+// After a deploy, an open tab's lazy route chunks are gone. Reload once to pick up the new bundle; a repeat within the guard
+// window is left to the route's error view so a broken deploy can't loop.
+window.addEventListener('vite:preloadError', (event) => {
+	if (!claimChunkReload()) return;
+	event.preventDefault();
+	location.reload();
 });
 
 const root = document.getElementById('root');

@@ -40,3 +40,22 @@ export function writeTreeToggles(s: Set<string>): void {
 export function isExpanded(dir: { id: string; is_home: boolean }, toggled: Set<string>): boolean {
 	return dir.is_home ? !toggled.has(dir.id) : toggled.has(dir.id);
 }
+
+export const CHUNK_RELOAD_KEY = 'openartifact.chunk-reload';
+/** A second chunk failure within this window of the last reload is not retried, so a broken deploy can't loop. */
+export const CHUNK_RELOAD_WINDOW_MS = 60 * 1000;
+
+/**
+ * Whether a failed lazy chunk load (a deploy replaced the bundle) may reload the page, and if so records the reload in sessionStorage.
+ * Without storage there is no loop guard, so it never reloads.
+ */
+export function claimChunkReload(now = Date.now()): boolean {
+	try {
+		const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY));
+		if (Number.isFinite(last) && last > 0 && now - last < CHUNK_RELOAD_WINDOW_MS) return false;
+		sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+		return true;
+	} catch {
+		return false;
+	}
+}

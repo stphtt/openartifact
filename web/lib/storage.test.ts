@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TREE_KEY, THEME_KEY, isExpanded, readThemeMode, readTreeToggles, writeThemeMode, writeTreeToggles } from './storage';
+import {
+	CHUNK_RELOAD_KEY,
+	CHUNK_RELOAD_WINDOW_MS,
+	TREE_KEY,
+	THEME_KEY,
+	claimChunkReload,
+	isExpanded,
+	readThemeMode,
+	readTreeToggles,
+	writeThemeMode,
+	writeTreeToggles,
+} from './storage';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -56,5 +67,26 @@ describe('tree toggles', () => {
 		expect(isExpanded(home, new Set(['h']))).toBe(false);
 		expect(isExpanded(other, new Set())).toBe(false);
 		expect(isExpanded(other, new Set(['o']))).toBe(true);
+	});
+});
+
+describe('claimChunkReload', () => {
+	afterEach(() => sessionStorage.clear());
+
+	it('allows one reload per window', () => {
+		expect(claimChunkReload(1_000_000)).toBe(true);
+		expect(sessionStorage.getItem(CHUNK_RELOAD_KEY)).toBe('1000000');
+		expect(claimChunkReload(1_000_000 + CHUNK_RELOAD_WINDOW_MS - 1)).toBe(false);
+		expect(claimChunkReload(1_000_000 + CHUNK_RELOAD_WINDOW_MS)).toBe(true);
+	});
+	it('ignores a garbage value', () => {
+		sessionStorage.setItem(CHUNK_RELOAD_KEY, 'nope');
+		expect(claimChunkReload(5)).toBe(true);
+	});
+	it('never reloads without storage', () => {
+		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+			throw new Error('denied');
+		});
+		expect(claimChunkReload(5)).toBe(false);
 	});
 });
