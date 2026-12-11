@@ -12,7 +12,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { DirBreadcrumbs } from '../dirs/DirBreadcrumbs';
 import { DirDialogs } from '../dirs/DirDialogs';
-import { dirPageMenuItems, type DirDialogState } from '../dirs/dirMenu';
+import { dirPageMenuItems, MAX_DEPTH_REASON, type DirDialogState } from '../dirs/dirMenu';
 import { DirRows, DirTable } from '../dirs/DirTable';
 import { NerdStatsDialog } from '../dirs/NerdStatsDialog';
 import { useDirActions } from '../dirs/useDirActions';
@@ -83,6 +83,7 @@ export function DirPage() {
 											variant="secondary"
 											label="New sub-dir"
 											isDisabled={!canCreateSubDir(depth)}
+											tooltip={canCreateSubDir(depth) ? undefined : MAX_DEPTH_REASON}
 											onClick={() => setDialog({ kind: 'create', parent: dir })}
 										/>
 										<Button variant="primary" label="Add artifact" isDisabled />

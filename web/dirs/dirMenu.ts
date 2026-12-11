@@ -4,7 +4,7 @@ import type { MenuItem } from '../ui/menu';
 
 export type DirDialogState = { kind: 'create'; parent: Dir } | { kind: 'rename' | 'move' | 'delete'; dir: Dir } | null;
 
-const MAX_DEPTH_REASON = 'Max depth is 5';
+export const MAX_DEPTH_REASON = 'Max depth is 5';
 
 function newSubDir(dir: Dir, depth: number, open: (s: DirDialogState) => void): MenuItem {
 	const ok = canCreateSubDir(depth);
