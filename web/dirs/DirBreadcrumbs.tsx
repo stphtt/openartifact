@@ -9,10 +9,13 @@ export function DirBreadcrumbs({
 	ancestors,
 	current,
 	label,
+	currentHref,
 }: {
 	ancestors: Dir[];
 	current: { name: string; is_home?: boolean };
 	label: string;
+	/** Makes the last item a link instead of the current page (the artifact page, whose own dir is not the current page). */
+	currentHref?: string;
 }) {
 	const isMobile = useIsMobile();
 	const router = useRouter();
@@ -42,7 +45,7 @@ export function DirBreadcrumbs({
 	return (
 		<Breadcrumbs variant="supporting" label={label}>
 			{trail}
-			<BreadcrumbItem isCurrent startIcon={icon(current)}>
+			<BreadcrumbItem isCurrent={currentHref === undefined} href={currentHref} startIcon={icon(current)}>
 				{current.name}
 			</BreadcrumbItem>
 		</Breadcrumbs>

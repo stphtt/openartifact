@@ -29,6 +29,10 @@ export function MoveDialog({
 	const hasTarget = dirs.some((d) => targetState(d).ok);
 
 	const items = useMemo(() => {
+		// ARIA applies `aria-disabled` to everything inside the item, and the tree nests children in their parent's <li>.
+		// So a refused node that holds an allowed one must not be marked disabled (the allowed child would read as disabled
+		// too); its reason stays visible as the description and clicking it does nothing.
+		const hasAllowed = (n: DirNode): boolean => n.children.some((c) => targetState(c).ok || hasAllowed(c));
 		const toItem = (n: DirNode): TreeListItemData => {
 			const state = targetState(n);
 			return {
@@ -36,7 +40,7 @@ export function MoveDialog({
 				label: n.name,
 				startContent: n.is_home ? <House size="1em" /> : <Folder size="1em" />,
 				description: state.ok ? undefined : state.reason,
-				isDisabled: !state.ok,
+				isDisabled: !state.ok && !hasAllowed(n),
 				isSelected: n.id === selected,
 				isExpanded: true,
 				onClick: state.ok ? () => setSelected(n.id) : undefined,
