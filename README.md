@@ -35,7 +35,7 @@ The code in `src/` is no longer identical to the deployed Worker
 (`.recovered/deployed-worker-bundle.js` is the untouched original). Fixes from a code review:
 
 - Stored files are served with `Content-Security-Policy: sandbox …`, so artifact HTML can no longer run with the viewer's session.
-- Folder stats/delete work past 100 artifacts (D1's 100-parameter limit).
+- Dir stats/delete work past 100 artifacts (D1's 100-parameter limit).
 - Replacing an artifact with a zip writes the new files before removing old ones.
 - Zip uploads are size- and count-limited before decompression (15 MB/file, 50 MB total, 1000 files).
 - Sessions are stored server-side (`sessions` table, migration `0008`): they expire after 30 days, logout revokes the session, and a password change or reset signs the user out everywhere. Cookies are `Secure` over HTTPS.
@@ -65,8 +65,13 @@ Behaviour changes from the old app:
 - The sharing dialog refreshes in place instead of dropping to a spinner.
 - Delete-artifact stays open and shows the failure in the dialog instead of closing and toasting.
 - Retry on an error screen shows the loading state.
-- A failed folder refresh is a toast; the page keeps its data.
-- The artifact breadcrumb shows the full ancestor chain, collapsing on mobile like the folder page.
+- A failed refresh after a change (the dir list or the page's own data) is one error toast; the page keeps its data and the
+  preview stays mounted. Only a failed first load of a page shows the error view.
+- The artifact breadcrumb shows the full ancestor chain, collapsing on mobile like the dir page.
+- Change password with an expired session sends you to sign in instead of saying "Wrong password".
+- The Users page has no "Reset password" on your own row (it would sign you out with no new session); use Change password in Settings.
+- Control characters and line breaks in a dir name become spaces in the publish snippet, so a name can't add a line to the script.
+- A route chunk that fails to load (an open tab after a deploy) reloads the page once; a second failure within a minute shows the error.
 - The preview never reloads itself; after 30 minutes the header offers "Reload preview".
 - Shared-key names are trimmed in Sharing as well as Settings.
 - "Also protects 0 other artifacts" is hidden when there are none.
@@ -79,6 +84,10 @@ First-load JavaScript, gzipped, as transferred (headless Chrome against `wrangle
 247 KB (every screen); new `/login` 303 KB, `/unlock/<id>` 302 KB, `/admin` 505 KB. `/login` and `/unlock` load no admin code.
 The 257 KB entry chunk is React DOM, TanStack Router and the Astryx runtime (layer, gesture, theme, toast) that every
 screen needs; `/login` is about 56 KB above the old all-in-one bundle, and `/admin` pulls the shell, menus and tables on top.
+
+Owner follow-up: a miss under `/assets/*` falls through to the SPA fallback and answers `200 text/html` with the
+`immutable` cache header from `public/_headers`. The reload-once guard above recovers the tab, but the Worker should answer
+404 for unknown `/assets/*` paths (a `src/` change, out of scope for the frontend rebuild).
 
 ## Checks
 

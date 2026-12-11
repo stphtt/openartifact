@@ -77,7 +77,7 @@ Frontend (`web/`, TypeScript, React 19, Astryx, TanStack Router file routes; `in
 | `web/hooks` | Shared React hooks (async loading, dirs, theme, mobile, page title, toast) |
 | `web/lib` | Pure, unit-tested logic; no React |
 | `web/api` | The only code that talks to the Worker: paths, verbs, error handling, 401 redirect |
-| `web/content` | `SKILL.md`, byte-identical to the published `openartifact` skill (a test guards it) |
+| `web/content` | `SKILL.md`, byte-identical to the published `openartifact` skill (a test pins its SHA-256; update the hash with the file) |
 | `web/routeTree.gen.ts`, `web/astryx-themes.ts` | Generated and committed; do not hand-edit (`vite` regenerates the first, `astryx theme` the second) |
 
 Structure rules for `web/`:
