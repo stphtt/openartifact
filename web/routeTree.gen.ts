@@ -14,6 +14,8 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as UnlockArtifactIdRouteImport } from './routes/unlock.$artifactId'
+import { Route as AdminDDirIdRouteImport } from './routes/admin.d.$dirId'
+import { Route as AdminDDirIdIndexRouteImport } from './routes/admin.d.$dirId.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,16 @@ const UnlockArtifactIdRoute = UnlockArtifactIdRouteImport.update({
   path: '/unlock/$artifactId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDDirIdRoute = AdminDDirIdRouteImport.update({
+  id: '/d/$dirId',
+  path: '/d/$dirId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDDirIdIndexRoute = AdminDDirIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminDDirIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,12 +59,15 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/d/$dirId': typeof AdminDDirIdRouteWithChildren
+  '/admin/d/$dirId/': typeof AdminDDirIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/d/$dirId': typeof AdminDDirIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,13 +76,30 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/d/$dirId': typeof AdminDDirIdRouteWithChildren
+  '/admin/d/$dirId/': typeof AdminDDirIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/login' | '/unlock/$artifactId' | '/admin/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/unlock/$artifactId'
+    | '/admin/'
+    | '/admin/d/$dirId'
+    | '/admin/d/$dirId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/unlock/$artifactId' | '/admin'
-  id: '__root__' | '/' | '/admin' | '/login' | '/unlock/$artifactId' | '/admin/'
+  to: '/' | '/login' | '/unlock/$artifactId' | '/admin' | '/admin/d/$dirId'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/unlock/$artifactId'
+    | '/admin/'
+    | '/admin/d/$dirId'
+    | '/admin/d/$dirId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -114,15 +146,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnlockArtifactIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/d/$dirId': {
+      id: '/admin/d/$dirId'
+      path: '/d/$dirId'
+      fullPath: '/admin/d/$dirId'
+      preLoaderRoute: typeof AdminDDirIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/d/$dirId/': {
+      id: '/admin/d/$dirId/'
+      path: '/'
+      fullPath: '/admin/d/$dirId/'
+      preLoaderRoute: typeof AdminDDirIdIndexRouteImport
+      parentRoute: typeof AdminDDirIdRoute
+    }
   }
 }
 
+interface AdminDDirIdRouteChildren {
+  AdminDDirIdIndexRoute: typeof AdminDDirIdIndexRoute
+}
+
+const AdminDDirIdRouteChildren: AdminDDirIdRouteChildren = {
+  AdminDDirIdIndexRoute: AdminDDirIdIndexRoute,
+}
+
+const AdminDDirIdRouteWithChildren = AdminDDirIdRoute._addFileChildren(
+  AdminDDirIdRouteChildren,
+)
+
 interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminDDirIdRoute: typeof AdminDDirIdRouteWithChildren
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
+  AdminDDirIdRoute: AdminDDirIdRouteWithChildren,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

@@ -11,7 +11,8 @@ export const Route = createFileRoute('/admin')({
 		const user = await ensureSession();
 		if (!user) throw redirect({ to: '/login', search: { next: location.pathname + location.searchStr }, replace: true });
 	},
-	loader: loadDirs,
+	// Blocking, so `router.invalidate()` (useRefresh) resolves only after the dir list has reloaded and a failed reload can be toasted.
+	loader: { handler: loadDirs, staleReloadMode: 'blocking' },
 	// Show the spinner for loads slower than 200ms (the default is 1s, which leaves a blank screen), and keep it up long enough not to flash.
 	pendingComponent: Splash,
 	pendingMs: 200,
