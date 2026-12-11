@@ -127,4 +127,15 @@ describe('unauthorized handler', () => {
 		await expect(call()).rejects.toMatchObject({ status: 401 });
 		expect(handler).not.toHaveBeenCalled();
 	});
+
+	it('fires for changePassword when the 401 is an expired session, not a wrong password', async () => {
+		const handler = vi.fn();
+		setUnauthorizedHandler(handler);
+		fetchMock.mockResolvedValue(reply(401, { error: 'unauthorized' }));
+		await expect(api.changePassword({ current_password: 'a', new_password: 'b' })).rejects.toMatchObject({
+			status: 401,
+			message: 'unauthorized',
+		});
+		expect(handler).toHaveBeenCalledTimes(1);
+	});
 });

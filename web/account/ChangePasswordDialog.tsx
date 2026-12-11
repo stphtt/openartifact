@@ -1,6 +1,6 @@
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useState } from 'react';
-import { api, ApiError, errorMessage } from '../api/client';
+import { api, ApiError, errorMessage, WRONG_PASSWORD } from '../api/client';
 import { useAppToast } from '../hooks/useAppToast';
 import { passwordChangeError } from '../lib/validate';
 import { FormDialog } from '../ui/FormDialog';
@@ -27,9 +27,10 @@ export function ChangePasswordDialog({ onClose }: { onClose(): void }) {
 		try {
 			await api.changePassword({ current_password: current, new_password: next });
 		} catch (e) {
-			// Change-password opts out of the global 401 redirect, so a 401 here means the current password was wrong.
-			if (e instanceof ApiError && e.status === 401) setWrongCurrent(true);
-			else setError(errorMessage(e));
+			// Only the wrong-password 401 is ours; any other 401 (expired session) is already redirecting to /login.
+			if (e instanceof ApiError && e.status === 401) {
+				if (e.message === WRONG_PASSWORD) setWrongCurrent(true);
+			} else setError(errorMessage(e));
 			setBusy(false);
 			return;
 		}

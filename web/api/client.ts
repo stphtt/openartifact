@@ -34,7 +34,11 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
 	onUnauthorized = fn;
 }
 
-type Options = { method?: string; body?: unknown; raw?: BodyInit; query?: string; own401?: boolean };
+/**
+ * `own401` opts a call out of the global unauthorized handler: `true` for every 401, or a test on the error message for only the
+ * 401s the caller handles itself (any other 401 still goes to the handler).
+ */
+type Options = { method?: string; body?: unknown; raw?: BodyInit; query?: string; own401?: boolean | ((message: string) => boolean) };
 
 async function request(path: string, o: Options = {}): Promise<Response> {
 	const init: RequestInit = { credentials: 'same-origin' };
@@ -51,7 +55,8 @@ async function request(path: string, o: Options = {}): Promise<Response> {
 		body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
 			? (body as { error: string }).error
 			: res.statusText;
-	if (res.status === 401 && !o.own401) onUnauthorized?.();
+	const own = typeof o.own401 === 'function' ? o.own401(message) : o.own401;
+	if (res.status === 401 && !own) onUnauthorized?.();
 	throw new ApiError(res.status, message, body);
 }
 
@@ -63,7 +68,11 @@ async function empty(path: string, o?: Options): Promise<void> {
 	await request(path, o);
 }
 
-const post = (body?: unknown, own401?: boolean): Options => ({ method: 'POST', body, own401 });
+const post = (body?: unknown, own401?: Options['own401']): Options => ({ method: 'POST', body, own401 });
+
+/** The server's 401 message for a wrong current password (an expired session is a different 401). */
+export const WRONG_PASSWORD = 'Wrong password';
+const isWrongPassword = (message: string) => message === WRONG_PASSWORD;
 const patch = (body: unknown): Options => ({ method: 'PATCH', body });
 const del: Options = { method: 'DELETE' };
 
@@ -97,7 +106,8 @@ export const api = {
 	myTokens: () => json<TokenRow[]>('/api/me/tokens'),
 	createMyToken: (name: string) => json<{ token: string }>('/api/me/tokens', post({ name })),
 	revokeMyToken: (id: number) => empty(`/api/me/tokens/${id}`, del),
-	changePassword: (b: { current_password: string; new_password: string }) => empty('/api/me/password', post(b, true)),
+	// Only a wrong current password is the dialog's to show; an expired session goes through the global 401 redirect.
+	changePassword: (b: { current_password: string; new_password: string }) => empty('/api/me/password', post(b, isWrongPassword)),
 
 	publicArtifact: (id: string) => json<{ id: string; title: string }>(`/api/public/artifacts/${id}`),
 	unlock: (id: string, password: string) => empty(`/api/unlock/${id}`, post({ password }, true)),
