@@ -3,9 +3,9 @@ export const MAX_BUNDLE_BYTES = 50 * 1024 * 1024;
 
 export function replaceFileError(file: { name: string; size: number }): string | null {
 	const name = file.name.toLowerCase();
-	if (name.endsWith('.html')) return file.size > MAX_HTML_BYTES ? 'A single HTML file can be at most 15 MB' : null;
+	if (name.endsWith('.html') || name.endsWith('.htm')) return file.size > MAX_HTML_BYTES ? 'A single HTML file can be at most 15 MB' : null;
 	if (name.endsWith('.zip')) return file.size > MAX_BUNDLE_BYTES ? 'A zip bundle can be at most 50 MB' : null;
-	return 'Choose an .html or .zip file';
+	return 'Choose an .html, .htm or .zip file';
 }
 
 export function passwordChangeError(f: { current: string; next: string; confirm: string }): string | null {

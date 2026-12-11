@@ -51,7 +51,7 @@ export function ReplaceDialog({ artifact, onReplaced, onClose }: { artifact: Lis
 				mode="dropzone"
 				label="HTML file or zip bundle"
 				description="A zip replaces every file; a single HTML replaces only index.html. Up to 50 MB."
-				accept=".html,.zip,text/html,application/zip"
+				accept=".html,.htm,.zip,text/html,application/zip"
 				maxSize={MAX_BUNDLE_BYTES}
 				value={file}
 				onChange={choose}

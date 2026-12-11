@@ -6,7 +6,9 @@ describe('replaceFileError', () => {
 		expect(replaceFileError({ name: 'x.html', size: MAX_HTML_BYTES + 1 })).toBe('A single HTML file can be at most 15 MB');
 		expect(replaceFileError({ name: 'x.zip', size: MAX_BUNDLE_BYTES + 1 })).toBe('A zip bundle can be at most 50 MB');
 		expect(replaceFileError({ name: 'x.zip', size: 20 * 1024 * 1024 })).toBeNull();
-		expect(replaceFileError({ name: 'x.png', size: 1 })).toBe('Choose an .html or .zip file');
+		expect(replaceFileError({ name: 'x.htm', size: 1 })).toBeNull();
+		expect(replaceFileError({ name: 'X.HTM', size: MAX_HTML_BYTES + 1 })).toBe('A single HTML file can be at most 15 MB');
+		expect(replaceFileError({ name: 'x.png', size: 1 })).toBe('Choose an .html, .htm or .zip file');
 	});
 });
 
