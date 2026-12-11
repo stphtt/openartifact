@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminRecentRouteImport } from './routes/admin.recent'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as UnlockArtifactIdRouteImport } from './routes/unlock.$artifactId'
 import { Route as AdminDDirIdRouteImport } from './routes/admin.d.$dirId'
@@ -43,6 +44,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminRecentRoute = AdminRecentRouteImport.update({
   id: '/recent',
   path: '/recent',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/admin/recent': typeof AdminRecentRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin/recent': typeof AdminRecentRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin': typeof AdminIndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/admin/recent': typeof AdminRecentRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/admin/recent'
+    | '/admin/settings'
     | '/admin/users'
     | '/unlock/$artifactId'
     | '/admin/'
@@ -124,6 +134,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/admin/recent'
+    | '/admin/settings'
     | '/admin/users'
     | '/unlock/$artifactId'
     | '/admin'
@@ -135,6 +146,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/admin/recent'
+    | '/admin/settings'
     | '/admin/users'
     | '/unlock/$artifactId'
     | '/admin/'
@@ -185,6 +197,13 @@ declare module '@tanstack/react-router' {
       path: '/recent'
       fullPath: '/admin/recent'
       preLoaderRoute: typeof AdminRecentRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/users': {
@@ -241,6 +260,7 @@ const AdminDDirIdRouteWithChildren = AdminDDirIdRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminRecentRoute: typeof AdminRecentRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminDDirIdRoute: typeof AdminDDirIdRouteWithChildren
@@ -248,6 +268,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminRecentRoute: AdminRecentRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminDDirIdRoute: AdminDDirIdRouteWithChildren,
