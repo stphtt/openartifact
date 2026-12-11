@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "deploy": "vite build && wrangler deploy",
-    "test": "vite build && vitest run && vitest run -c vitest.web.config.ts --passWithNoTests",
+    "test": "vite build && vitest run && vitest run -c vitest.web.config.ts",
     "lint": "eslint . && oxlint --deny-warnings",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc && tsc -p web/tsconfig.json",
