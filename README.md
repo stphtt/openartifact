@@ -3,25 +3,29 @@
 Self-hosted host for self-contained HTML artifacts behind unguessable links.
 Cloudflare Worker (Hono) + D1 + R2 + static assets.
 
-This tree was **reconstructed on 2026-12-11 from the live deployment**
+The Worker in this tree was **reconstructed on 2026-12-11 from the live deployment**
 (`artifacts.example.com`, version `archived`), because the original
-source was lost. It is not the original repository.
+source was lost. It is not the original repository. The frontend was then rebuilt from source in `web/`.
 
 | Path | What it is | Fidelity |
 | --- | --- | --- |
 | `src/*.js` | Worker code, split out of the deployed bundle by module | Original logic, but compiled JS: TypeScript types and comments are gone. `bundle.js` and `dirs.js` are guessed file names; imports/exports were regenerated |
-| `public/` | Frontend, downloaded from the live site | **Built output only** (minified React bundle). The frontend source is not recoverable |
+| `web/` | Frontend, rebuilt from scratch (TypeScript, React 19, Astryx, TanStack Router) | New source, written against the old app's behaviour. Built by Vite to `dist/client` |
+| `public/` | Static files copied into the build | `_headers`, `favicon.svg`, `logo.svg` from the live site |
 | `migrations/0001_init.sql` | Final D1 schema dumped from production | Consolidated; the 7 original migration files are lost |
 | `wrangler.jsonc` | Rebuilt from the Worker's live settings | `run_worker_first` routes inferred from behaviour |
-| `.recovered/` | The untouched deployed bundle + the split script | Reference |
+| `.recovered/` | The untouched deployed bundle, the split script, and `frontend/` (the old minified SPA bundle) | Reference only |
 
 ## Run
 
 ```sh
 npm install
 npx wrangler d1 migrations apply openartifact --local
-npm run dev        # needs SECRET in .dev.vars
+npm run seed -- admin 'a long password'   # local admin user and Home dir; run once
+npm run dev                               # Vite + Worker; needs SECRET in .dev.vars
 ```
+
+`npm run build` writes the SPA to `dist/client`, which the Worker serves as static assets.
 
 `npm run deploy` would replace the live Worker with this reconstruction.
 
@@ -43,10 +47,41 @@ The code in `src/` is no longer identical to the deployed Worker
 - Ids are drawn without modulo bias. The PBKDF2 work factor can be raised with a `PBKDF2_ITERATIONS` var (default stays 100,000); a login re-hashes passwords stored with fewer iterations.
 - New endpoints: `POST /api/me/password`, `GET|POST /api/me/tokens`, `DELETE /api/me/tokens/:id`, `PATCH|DELETE /api/users/:id`.
 
+## Frontend rebuild (2026-12-11)
+
+The SPA was rebuilt from source in `web/` as TypeScript with Astryx components; the Worker API is unchanged.
+Same URLs, same localStorage keys, same copy except where listed here.
+
+New screens and actions: change password (Settings), your own API tokens (account menu and Settings),
+and admin password reset, role change and delete on the Users page.
+
+Behaviour changes from the old app:
+
+- Replace says "Content replaced — same link" instead of always "HTML replaced".
+- The dropzone checks 15 MB for a single HTML file and 50 MB for a zip, matching the server.
+- The share snippet shows `/a/<id>` without the trailing slash, as the server returns it.
+- A 401 from any authenticated call sends you to `/login?next=<current>`; only a 401 from `/api/me` means signed out, other failures show an error with Retry.
+- `?next=` to `/a/`, `/raw/` or `/preview/` paths is followed with a full page load instead of landing on the 404 screen.
+- The sharing dialog refreshes in place instead of dropping to a spinner.
+- Delete-artifact stays open and shows the failure in the dialog instead of closing and toasting.
+- Retry on an error screen shows the loading state.
+- A failed folder refresh is a toast; the page keeps its data.
+- The artifact breadcrumb shows the full ancestor chain, collapsing on mobile like the folder page.
+- The preview never reloads itself; after 30 minutes the header offers "Reload preview".
+- Shared-key names are trimmed in Sharing as well as Settings.
+- "Also protects 0 other artifacts" is hidden when there are none.
+- Replace still accepts `.htm` as well as `.html`.
+- A root error boundary with a reload action replaces a blank screen on render errors.
+- Page titles read `<screen or item name> · openartifact`.
+- The unused lazy chunk and three unused API methods were not carried over.
+
+First-load JavaScript, gzipped: old bundle 247 KB; new `/login` 454 KB, new `/admin` 483 KB
+(`/login` loads no admin route chunk; measured as transferred bytes with a headless browser against `wrangler dev` on the built output). The new first load is larger than the old one, mostly the Astryx runtime in the entry chunk.
+
 ## Checks
 
 ```sh
-npm run check   # eslint + tsc (JSDoc-typed JS) + vitest in the Workers runtime
+npm run check   # eslint + oxlint + tsc (src/ and web/) + vitest (Workers runtime for src/, jsdom for web/)
 ```
 
 Deploy order matters — the new code needs the new column:

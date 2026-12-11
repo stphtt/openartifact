@@ -6,17 +6,19 @@ Guidance for coding agents working in this repository.
 
 openartifact hosts self-contained HTML artifacts (an `index.html` plus assets) behind unguessable
 links. It is a single Cloudflare Worker (Hono) with D1 for metadata, R2 for file bytes, and a
-prebuilt React SPA served as static assets.
+React SPA served as static assets from `dist/client`.
 
-**This tree was reconstructed from the live deployment** (see `README.md`). Consequences:
+The Worker (`src/`) was **reconstructed from the live deployment** (see `README.md`); the SPA (`web/`) was
+rebuilt from scratch as TypeScript. Consequences:
 
 - `src/*.js` is compiled output split back into modules: plain JavaScript (type-checked through
   JSDoc and `src/env.d.ts`, not TypeScript), `var` declarations, bundler leftovers such as `THIRTY_DAYS$1` and `/* @__PURE__ */`. Comments mention
   `.ts` files and `web/index.css`; those no longer exist.
-- `public/` is **minified build output**. The frontend source is gone. Do not hand-edit
-  `public/assets/*`; a UI change means rebuilding the frontend from scratch.
+- `public/` holds only static files copied verbatim into the build (`_headers`, `favicon.svg`, `logo.svg`).
+  The frontend source is `web/`; `dist/` is build output and is not committed.
 - `.recovered/` is the untouched deployed bundle and the split script (which writes to
-  `.recovered/split-out/`, never to `src/`). Reference only; never edit the bundle.
+  `.recovered/split-out/`, never to `src/`). `.recovered/frontend/` is the old minified SPA bundle,
+  kept for reference only: read it to see what the old UI did, never copy from it, never edit it.
 - `migrations/0001_init.sql` is a consolidated dump; numbering jumps to `0008` on purpose.
 
 ## Commands
@@ -24,22 +26,30 @@ prebuilt React SPA served as static assets.
 ```sh
 npm install
 npx wrangler d1 migrations apply openartifact --local   # local D1
-npm run dev                                             # wrangler dev; needs SECRET in .dev.vars
-npm run check                                           # lint + type check + tests; run before committing
-npx wrangler deploy --dry-run --outdir <tmp dir>        # build check, no deploy
+npm run seed -- <username> <password>                   # local admin + Home dir (local D1 only)
+npm run dev                                             # Vite + Worker with hot reload; needs SECRET in .dev.vars
+npm run build                                           # vite build -> dist/client (SPA) and dist/openartifact (Worker)
+npm run lint                                            # eslint (JS) + oxlint --deny-warnings (web/)
+npm run typecheck                                       # wrangler types, tsc for src/, tsc -p web/tsconfig.json
+npm test                                                # builds, then Vitest: Workers runtime for src/, jsdom for web/
+npm run check                                           # lint + typecheck + test; run before committing
+npx wrangler deploy --dry-run --outdir <tmp dir>        # build check, no deploy (run npm run build first)
 ```
 
-`npm test` runs Vitest inside the Workers runtime against local D1/R2 (`test/`, helpers in
-`test/helpers.js`). `npm run typecheck` checks `src/` only. Add a test with any change to access
-checks, sessions, upload parsing or path handling: those rules were once protected only by comments.
+`npm test` runs `test/` inside the Workers runtime against local D1/R2 (helpers in `test/helpers.js`)
+and the `web/` unit tests (`*.test.ts` next to the code) under `vitest.web.config.ts`. Add a test with
+any change to access checks, sessions, upload parsing or path handling: those rules were once
+protected only by comments. TypeScript 7 checks both `src/` (JSDoc-typed JS) and `web/`.
 
-A fresh local database has no users and no API creates the first one. Seed an admin and its Home
-dir with `wrangler d1 execute openartifact --local` (password hash format is in `src/crypto.js`).
+A fresh local database has no users and no API creates the first one: use `npm run seed` (it hashes
+with `src/crypto.js` and always passes `--local`).
 
 **Never run `npm run deploy` or `wrangler ... --remote` without the user asking for it.** They hit
 the live Worker and production D1. When a deploy is requested, apply migrations before deploying.
 
 ## Layout
+
+Worker (`src/`):
 
 | File | Role |
 | --- | --- |
@@ -54,6 +64,34 @@ the live Worker and production D1. When a deploy is requested, apply migrations 
 | `src/storage.js` | Chunked D1/R2 deletes |
 | `src/crypto.js`, `ids.js`, `validate.js` | PBKDF2, HMAC signing, ids, input checks |
 | `src/env.d.ts` | Shared types: `Ctx`, `AppEnv`, row shapes, bindings `wrangler types` cannot see |
+
+Frontend (`web/`, TypeScript, React 19, Astryx, TanStack Router file routes; `index.html` is at the repo root):
+
+| Folder | Role |
+| --- | --- |
+| `web/routes` | Thin TanStack file routes: validate params and render a page, nothing else |
+| `web/pages` | One component per screen (Login, DirPage, ArtifactPage, RecentPage, Users, Settings, Agent, ...) |
+| `web/dirs`, `web/artifacts`, `web/users`, `web/account`, `web/sharedKeys` | Feature folders: the dialogs, tables, menus and hooks one feature owns |
+| `web/ui` | Shared presentational pieces: shell, dialogs, error and loading states, logo, links |
+| `web/hooks` | Shared React hooks (async loading, dirs, theme, mobile, page title, toast) |
+| `web/lib` | Pure, unit-tested logic; no React |
+| `web/api` | The only code that talks to the Worker: paths, verbs, error handling, 401 redirect |
+| `web/content` | `SKILL.md`, byte-identical to the published `openartifact` skill (a test guards it) |
+| `web/routeTree.gen.ts`, `web/astryx-themes.ts` | Generated and committed; do not hand-edit (`vite` regenerates the first, `astryx theme` the second) |
+
+Structure rules for `web/`:
+
+1. A route file renders its page and nothing else.
+2. A page contains no `fetch`; only `web/api` knows paths and verbs.
+3. `web/lib` imports nothing from React.
+4. Layout comes from Astryx components: no raw `<div>`/`<span>` layout, no CSS files beyond Astryx's
+   imports, no hex colours or pixel literals where a token exists. Custom styling uses `style` or
+   `className` with `var(--color-*)`, `var(--spacing-*)`, `var(--radius-*)`. No StyleX authoring, no Tailwind.
+
+Also: links to `/a/*`, `/raw/*`, `/preview/*` and `/api/*` are full page loads, never client-side
+navigation. The preview iframe keeps `sandbox="allow-scripts allow-forms allow-popups"` and never gets
+`allow-same-origin`. The localStorage keys `openartifact.theme` and `openartifact.tree-toggled` keep their
+formats. Run `npx astryx component <Name>` before using a component.
 
 Bindings: `DB` (D1), `BUCKET` (R2), `ASSETS`, `AUTH_LIMITER` (rate limit), secret `SECRET`.
 
