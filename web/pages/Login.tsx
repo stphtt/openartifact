@@ -1,8 +1,6 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Center } from '@astryxdesign/core/Center';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
-import { Spinner } from '@astryxdesign/core/Spinner';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -13,14 +11,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { isWorkerPath, safeNext } from '../lib/safeNext';
 import { AsyncState } from '../ui/AsyncState';
 import { AuthCard } from '../ui/AuthCard';
-
-function Splash() {
-	return (
-		<Center minHeight="100dvh">
-			<Spinner size="lg" />
-		</Center>
-	);
-}
+import { Splash } from '../ui/Splash';
 
 export function Login({ next: rawNext }: { next?: string }) {
 	usePageTitle('Sign in');
