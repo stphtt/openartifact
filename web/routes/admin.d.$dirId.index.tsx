@@ -5,13 +5,17 @@ import { NotFound } from '../ui/NotFound';
 import { PageError } from '../ui/PageError';
 
 export const Route = createFileRoute('/admin/d/$dirId/')({
-	loader: async ({ params }) => {
-		try {
-			return await api.dir(params.dirId);
-		} catch (e) {
-			if (e instanceof ApiError && e.status === 404) throw notFound();
-			throw e;
-		}
+	// Blocking, so `router.invalidate()` (useRefresh) resolves only once this page's data has reloaded too.
+	loader: {
+		handler: async ({ params }) => {
+			try {
+				return await api.dir(params.dirId);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) throw notFound();
+				throw e;
+			}
+		},
+		staleReloadMode: 'blocking',
 	},
 	// Shown inside the shell for slow dir loads; a refresh of an already-loaded page never shows it.
 	pendingComponent: DirPageSkeleton,

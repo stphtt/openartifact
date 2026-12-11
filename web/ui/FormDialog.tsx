@@ -18,6 +18,7 @@ export function FormDialog({
 	submitLabel,
 	canSubmit = true,
 	busy = false,
+	destructive = false,
 	onSubmit,
 	onClose,
 	children,
@@ -29,6 +30,7 @@ export function FormDialog({
 	submitLabel: string;
 	canSubmit?: boolean;
 	busy?: boolean;
+	destructive?: boolean;
 	onSubmit(): void;
 	onClose(): void;
 	children: ReactNode;
@@ -49,7 +51,13 @@ export function FormDialog({
 					<LayoutFooter>
 						<HStack gap={2} hAlign="end">
 							<Button variant="secondary" label="Cancel" onClick={onClose} isDisabled={busy} />
-							<Button variant="primary" label={submitLabel} onClick={onSubmit} isLoading={busy} isDisabled={!canSubmit} />
+							<Button
+								variant={destructive ? 'destructive' : 'primary'}
+								label={submitLabel}
+								onClick={onSubmit}
+								isLoading={busy}
+								isDisabled={!canSubmit}
+							/>
 						</HStack>
 					</LayoutFooter>
 				}

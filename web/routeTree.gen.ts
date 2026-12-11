@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminRecentRouteImport } from './routes/admin.recent'
 import { Route as UnlockArtifactIdRouteImport } from './routes/unlock.$artifactId'
 import { Route as AdminDDirIdRouteImport } from './routes/admin.d.$dirId'
 import { Route as AdminDDirIdIndexRouteImport } from './routes/admin.d.$dirId.index'
@@ -37,6 +38,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminRecentRoute = AdminRecentRouteImport.update({
+  id: '/recent',
+  path: '/recent',
+  getParentRoute: () => AdminRoute,
+} as any)
 const UnlockArtifactIdRoute = UnlockArtifactIdRouteImport.update({
   id: '/unlock/$artifactId',
   path: '/unlock/$artifactId',
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
+  '/admin/recent': typeof AdminRecentRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/d/$dirId': typeof AdminDDirIdRouteWithChildren
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/admin/recent': typeof AdminRecentRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin': typeof AdminIndexRoute
   '/admin/d/$dirId': typeof AdminDDirIdIndexRoute
@@ -74,6 +82,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
+  '/admin/recent': typeof AdminRecentRoute
   '/unlock/$artifactId': typeof UnlockArtifactIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/d/$dirId': typeof AdminDDirIdRouteWithChildren
@@ -85,17 +94,25 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/login'
+    | '/admin/recent'
     | '/unlock/$artifactId'
     | '/admin/'
     | '/admin/d/$dirId'
     | '/admin/d/$dirId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/unlock/$artifactId' | '/admin' | '/admin/d/$dirId'
+  to:
+    | '/'
+    | '/login'
+    | '/admin/recent'
+    | '/unlock/$artifactId'
+    | '/admin'
+    | '/admin/d/$dirId'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/login'
+    | '/admin/recent'
     | '/unlock/$artifactId'
     | '/admin/'
     | '/admin/d/$dirId'
@@ -139,6 +156,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/recent': {
+      id: '/admin/recent'
+      path: '/recent'
+      fullPath: '/admin/recent'
+      preLoaderRoute: typeof AdminRecentRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/unlock/$artifactId': {
       id: '/unlock/$artifactId'
       path: '/unlock/$artifactId'
@@ -176,11 +200,13 @@ const AdminDDirIdRouteWithChildren = AdminDDirIdRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminRecentRoute: typeof AdminRecentRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminDDirIdRoute: typeof AdminDDirIdRouteWithChildren
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminRecentRoute: AdminRecentRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminDDirIdRoute: AdminDDirIdRouteWithChildren,
 }

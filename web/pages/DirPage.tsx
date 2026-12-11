@@ -9,14 +9,18 @@ import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { VStack } from '@astryxdesign/core/VStack';
 import { getRouteApi } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { AddArtifactDialog } from '../artifacts/AddArtifactDialog';
+import { ArtifactDialogs } from '../artifacts/ArtifactDialogs';
+import type { ArtifactDialogState, ListArtifact } from '../artifacts/artifactMenu';
+import { ArtifactRows, ArtifactTable } from '../artifacts/ArtifactTable';
 import { DirBreadcrumbs } from '../dirs/DirBreadcrumbs';
 import { DirDialogs } from '../dirs/DirDialogs';
 import { dirPageMenuItems, MAX_DEPTH_REASON, type DirDialogState } from '../dirs/dirMenu';
 import { DirRows, DirTable } from '../dirs/DirTable';
 import { NerdStatsDialog } from '../dirs/NerdStatsDialog';
 import { useDirActions } from '../dirs/useDirActions';
-import { useDirs } from '../hooks/useDirs';
+import { useDirs, useRefresh } from '../hooks/useDirs';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { canCreateSubDir } from '../lib/tree';
@@ -39,7 +43,12 @@ export function DirPage() {
 	const isMobile = useIsMobile();
 	const actions = useDirActions(dirs);
 	const [dialog, setDialog] = useState<DirDialogState>(null);
+	const refresh = useRefresh();
 	const [nerdStats, setNerdStats] = useState(false);
+	const [adding, setAdding] = useState(false);
+	const [artifactDialog, setArtifactDialog] = useState<ArtifactDialogState>(null);
+	// The dir endpoint does not return dir_id on its artifact rows.
+	const rows = useMemo<ListArtifact[]>(() => artifacts.map((a) => ({ ...a, dir_id: dir.id })), [artifacts, dir.id]);
 	usePageTitle(dir.name);
 
 	const depth = ancestors.length + 1;
@@ -57,8 +66,7 @@ export function DirPage() {
 						<HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
 							<Heading level={1}>{dir.name}</Heading>
 							<HStack gap={2} vAlign="center">
-								{/* Task 7 enables Add and opens the "Add an artifact" dialog. */}
-								<Button variant="primary" size="sm" label="Add" icon={<Plus size="1em" />} isDisabled />
+								<Button variant="primary" size="sm" label="Add" icon={<Plus size="1em" />} onClick={() => setAdding(true)} />
 								<MoreMenu
 									size="sm"
 									label="Dir actions"
@@ -86,19 +94,19 @@ export function DirPage() {
 											tooltip={canCreateSubDir(depth) ? undefined : MAX_DEPTH_REASON}
 											onClick={() => setDialog({ kind: 'create', parent: dir })}
 										/>
-										<Button variant="primary" label="Add artifact" isDisabled />
+										<Button variant="primary" label="Add artifact" onClick={() => setAdding(true)} />
 									</>
 								}
 							/>
 						</Center>
 					) : isMobile ? (
 						<DirRows dirs={children} depth={depth} open={setDialog}>
-							{/* Task 7: artifact rows go here. */}
+							<ArtifactRows artifacts={rows} onOpen={setArtifactDialog} />
 						</DirRows>
 					) : (
 						<VStack gap={6}>
 							{children.length > 0 ? <DirTable dirs={children} depth={depth} open={setDialog} /> : null}
-							{/* Task 7: artifacts table goes here. */}
+							<ArtifactTable artifacts={rows} onOpen={setArtifactDialog} />
 						</VStack>
 					)}
 					<DirDialogs
@@ -108,6 +116,14 @@ export function DirPage() {
 						onChanged={actions.onChanged}
 						onDeleted={actions.onDeleted}
 					/>
+					<ArtifactDialogs
+						state={artifactDialog}
+						dirs={dirs}
+						onClose={() => setArtifactDialog(null)}
+						onChanged={refresh}
+						onDeleted={refresh}
+					/>
+					{adding ? <AddArtifactDialog dir={dir} onClose={() => setAdding(false)} /> : null}
 					{nerdStats ? <NerdStatsDialog dirId={dir.id} onClose={() => setNerdStats(false)} /> : null}
 				</LayoutContent>
 			}
