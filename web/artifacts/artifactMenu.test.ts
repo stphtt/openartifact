@@ -32,6 +32,7 @@ describe('artifactMenuItems', () => {
 			'Replace content',
 			'Nerd stats',
 			'---',
+			'Archive…',
 			'Delete',
 		]);
 	});
@@ -41,7 +42,7 @@ describe('artifactMenuItems', () => {
 	});
 	it('never leaves a leading, trailing or doubled divider', () => {
 		expect(labels(['sharing', 'copy', 'open'])[0]).toBe('Rename');
-		expect(labels(['rename', 'move', 'replace', 'stats'])).toEqual(['Sharing…', 'Copy link', 'Open public view', '---', 'Delete']);
-		expect(labels(['delete']).at(-1)).toBe('Nerd stats');
+		expect(labels(['rename', 'move', 'replace', 'stats'])).toEqual(['Sharing…', 'Copy link', 'Open public view', '---', 'Archive…', 'Delete']);
+		expect(labels(['delete', 'archive']).at(-1)).toBe('Nerd stats');
 	});
 });

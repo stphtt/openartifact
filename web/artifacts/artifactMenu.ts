@@ -3,10 +3,10 @@ import type { MenuItem } from '../ui/menu';
 
 export type ListArtifact = ArtifactRow & { dir_id: string; dir_name?: string };
 export type ArtifactDialogState = {
-	kind: 'share' | 'rename' | 'move' | 'replace' | 'stats' | 'delete';
+	kind: 'share' | 'rename' | 'move' | 'replace' | 'stats' | 'archive' | 'delete';
 	artifact: ListArtifact;
 } | null;
-export type ArtifactMenuId = 'sharing' | 'copy' | 'open' | 'rename' | 'move' | 'replace' | 'stats' | 'delete';
+export type ArtifactMenuId = 'sharing' | 'copy' | 'open' | 'rename' | 'move' | 'replace' | 'stats' | 'archive' | 'delete';
 
 /** The artifact menu in its fixed order; call sites drop entries with `omit` (the table drops `copy`, the artifact page `sharing`). */
 export function artifactMenuItems(
@@ -25,6 +25,7 @@ export function artifactMenuItems(
 		{ id: 'replace', item: { label: 'Replace content', onClick: () => open({ kind: 'replace', artifact: a }) } },
 		{ id: 'stats', item: { label: 'Nerd stats', onClick: () => open({ kind: 'stats', artifact: a }) } },
 		{ id: 'divider', item: { type: 'divider' } },
+		{ id: 'archive', item: { label: 'Archive…', onClick: () => open({ kind: 'archive', artifact: a }) } },
 		{ id: 'delete', item: { label: 'Delete', variant: 'destructive', onClick: () => open({ kind: 'delete', artifact: a }) } },
 	];
 	const kept = entries.filter((e) => e.id === 'divider' || !omit.includes(e.id));

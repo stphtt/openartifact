@@ -16,7 +16,12 @@ export function KeyArtifactList({ artifacts }: { artifacts: KeyArtifact[] }) {
 	return (
 		<List hasDividers density="compact">
 			{artifacts.map((a) => (
-				<ListItem key={a.id} label={displayTitle(a)} href={`/admin/d/${a.dir_id}/a/${a.id}`} />
+				<ListItem
+					key={a.id}
+					label={displayTitle(a)}
+					description={a.archived ? 'Archived' : undefined}
+					href={a.archived ? '/admin/archive' : `/admin/d/${a.dir_id}/a/${a.id}`}
+				/>
 			))}
 		</List>
 	);

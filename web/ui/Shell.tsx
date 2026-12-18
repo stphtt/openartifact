@@ -3,7 +3,7 @@ import { ContextMenu } from '@astryxdesign/core/ContextMenu';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { useRouterState } from '@tanstack/react-router';
-import { Bot, Clock, Settings, Users } from 'lucide-react';
+import { Archive, Bot, Clock, Settings, Users } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useSession } from '../api/session';
 import { DirDialogs } from '../dirs/DirDialogs';
@@ -56,6 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
 				>
 					<SideNavSection title="Artifacts">
 						<SideNavItem label="Recent" icon={Clock} href="/admin/recent" isSelected={pathname === '/admin/recent'} />
+						<SideNavItem label="Archive" icon={Archive} href="/admin/archive" isSelected={pathname === '/admin/archive'} />
 						<ContextMenu
 							label="Dir actions"
 							items={contextItems}

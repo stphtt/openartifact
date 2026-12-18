@@ -1,3 +1,4 @@
+import { withArtifactMutation } from "./artifactMutations.js";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { hashIterations, hashPassword, passwordIterations, sha256Hex, sign, unsign, verifyPassword } from "./crypto.js";
@@ -223,10 +224,12 @@ userApi.delete("/:id", async (c) => {
 	const userId = Number(c.req.param("id"));
 	if (userId === c.get("user").id) return c.json({ error: "you cannot delete your own account" }, 400);
 	if (!await c.env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first()) return c.json({ error: "not found" }, 404);
-	const { results } = await c.env.DB.prepare("SELECT a.id FROM artifacts a JOIN dirs d ON d.id = a.dir_id WHERE d.user_id = ?").bind(userId).all();
-	await deleteAllFiles(c.env, results.map((r) => r.id));
-	await c.env.DB.batch([c.env.DB.prepare("UPDATE artifacts SET shared_key_id = NULL WHERE dir_id IN (SELECT id FROM dirs WHERE user_id = ?)").bind(userId), c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId)]);
-	return c.body(null, 204);
+	return withArtifactMutation(c, userId, async () => {
+		const { results } = await c.env.DB.prepare("SELECT a.id FROM artifacts a JOIN dirs d ON d.id = a.dir_id WHERE d.user_id = ?").bind(userId).all();
+		await deleteAllFiles(c.env, results.map((r) => r.id));
+		await c.env.DB.batch([c.env.DB.prepare("UPDATE artifacts SET shared_key_id = NULL WHERE dir_id IN (SELECT id FROM dirs WHERE user_id = ?)").bind(userId), c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId)]);
+		return c.body(null, 204);
+	});
 });
 userApi.post("/:id/tokens", async (c) => {
 	const userId = Number(c.req.param("id"));

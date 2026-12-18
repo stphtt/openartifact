@@ -1,3 +1,4 @@
+import { serializeArtifactMutations } from "./artifactMutations.js";
 import { Hono } from "hono";
 import { requireSession } from "./auth.js";
 import { hashPassword, passwordIterations } from "./crypto.js";
@@ -37,8 +38,8 @@ sharedKeyApi.post("/", requireSession, async (c) => {
 sharedKeyApi.get("/:id/artifacts", async (c) => {
 	const key = await ownedSharedKey(c, c.req.param("id"));
 	if (!key) return c.json({ error: "not found" }, 404);
-	const { results } = await c.env.DB.prepare("SELECT id, title, dir_id FROM artifacts WHERE shared_key_id = ? ORDER BY content_updated_at DESC, id").bind(key.id).all();
-	return c.json(results);
+	const { results } = await c.env.DB.prepare("SELECT id, title, dir_id, archived_at FROM artifacts WHERE shared_key_id = ? ORDER BY content_updated_at DESC, id").bind(key.id).all();
+	return c.json(results.map(({ archived_at, ...row }) => archived_at ? { ...row, archived: true } : row));
 });
 sharedKeyApi.patch("/:id", requireSession, async (c) => {
 	const key = await ownedSharedKey(c, c.req.param("id"));
@@ -60,10 +61,10 @@ sharedKeyApi.patch("/:id", requireSession, async (c) => {
 		name
 	});
 });
-sharedKeyApi.delete("/:id", requireSession, async (c) => {
+sharedKeyApi.delete("/:id", requireSession, serializeArtifactMutations, async (c) => {
 	const key = await ownedSharedKey(c, c.req.param("id"));
 	if (!key) return c.json({ error: "not found" }, 404);
-	await c.env.DB.batch([c.env.DB.prepare("UPDATE artifacts SET visibility = 'private', shared_key_id = NULL WHERE shared_key_id = ?").bind(key.id), c.env.DB.prepare("DELETE FROM shared_keys WHERE id = ?").bind(key.id)]);
+	await c.env.DB.batch([c.env.DB.prepare("UPDATE artifacts SET visibility = 'private', shared_key_id = NULL, archive_id = CASE WHEN archived_at IS NOT NULL THEN lower(hex(randomblob(16))) END WHERE shared_key_id = ?").bind(key.id), c.env.DB.prepare("DELETE FROM shared_keys WHERE id = ?").bind(key.id)]);
 	return c.body(null, 204);
 });
 

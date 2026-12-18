@@ -15,6 +15,13 @@ export type ArtifactRow = {
 	shared_key: SharedKeyRef | null;
 };
 export type RecentArtifact = ArtifactRow & { dir_id: string; dir_name: string };
+export type ArchivedArtifact = ArtifactRow & {
+	archived_at: string;
+	archive_id: string;
+	restore_dir_id: string;
+	restore_dir_name: string;
+	original_dir_missing: boolean;
+};
 export type Artifact = ArtifactRow & { dir_id: string; created_at: string; url: string; preview_url: string };
 export type DirDetail = { dir: Dir; ancestors: Dir[]; children: Dir[]; artifacts: ArtifactRow[] };
 export type StatsFile = { path: string; r2_key: string; size: number; content_type: string };
@@ -27,7 +34,7 @@ export type DirStats = {
 export type UserRow = User & { created_at: string; token_count: number };
 export type TokenRow = { id: number; name: string | null; created_at: string };
 export type SharedKey = { id: string; name: string; created_at: string; updated_at: string; artifact_count: number };
-export type KeyArtifact = { id: string; title: string; dir_id: string };
+export type KeyArtifact = { id: string; title: string; dir_id: string; archived?: true };
 export type ArtifactPatch =
 	| { title: string }
 	| { dir_id: string }

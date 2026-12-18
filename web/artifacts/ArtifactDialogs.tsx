@@ -1,3 +1,5 @@
+import { Link } from '@astryxdesign/core/Link';
+import { Text } from '@astryxdesign/core/Text';
 import { api } from '../api/client';
 import { NerdStatsDialog } from '../dirs/NerdStatsDialog';
 import { MoveDialog } from '../dirs/MoveDialog';
@@ -6,6 +8,7 @@ import { displayTitle } from '../lib/format';
 import type { Dir } from '../lib/types';
 import { SingleFieldDialog } from '../ui/SingleFieldDialog';
 import type { ArtifactDialogState } from './artifactMenu';
+import { ArchiveActionDialog } from './ArchiveActionDialog';
 import { DeleteArtifactDialog } from './DeleteArtifactDialog';
 import { ReplaceDialog } from './ReplaceDialog';
 import { SharingDialog } from './SharingDialog';
@@ -75,6 +78,23 @@ export function ArtifactDialogs({
 			);
 		case 'stats':
 			return <NerdStatsDialog dirId={a.dir_id} highlightId={a.id} onClose={onClose} />;
+		case 'archive':
+			return (
+				<ArchiveActionDialog
+					title={`Archive “${displayTitle(a)}”?`}
+					action="Archive"
+					onClose={onClose}
+					onConfirm={async () => {
+						await api.archiveArtifact(a.id);
+						return async () => {
+							await onDeleted();
+							toast.info('Artifact archived', <Link href="/admin/archive">View Archive</Link>);
+						};
+					}}
+				>
+					<Text>This artifact will leave its folder and Recent. Its links will stop working until you restore it from Archive.</Text>
+				</ArchiveActionDialog>
+			);
 		case 'delete':
 			return (
 				<DeleteArtifactDialog

@@ -1,4 +1,5 @@
 import type {
+	ArchivedArtifact,
 	Artifact,
 	ArtifactPatch,
 	Dir,
@@ -91,9 +92,14 @@ export const api = {
 
 	artifact: (id: string) => json<Artifact>(`/api/artifacts/${id}`),
 	recentArtifacts: () => json<RecentArtifact[]>('/api/artifacts/recent'),
+	archivedArtifacts: () => json<ArchivedArtifact[]>('/api/artifacts/archived'),
+	archiveArtifact: (id: string) => empty(`/api/artifacts/${id}/archive`, post()),
+	restoreArtifact: (id: string, archiveId: string, restoreDirId: string) =>
+		json<{ id: string; dir_id: string }>(`/api/artifacts/${id}/restore`, post({ archive_id: archiveId, restore_dir_id: restoreDirId })),
 	updateArtifact: (id: string, b: ArtifactPatch) => empty(`/api/artifacts/${id}`, patch(b)),
 	replaceArtifact: (id: string, file: File) => empty(`/api/artifacts/${id}`, { method: 'PUT', raw: file }),
-	deleteArtifact: (id: string) => empty(`/api/artifacts/${id}`, del),
+	deleteArtifact: (id: string, archiveId?: string) =>
+		empty(`/api/artifacts/${id}`, archiveId === undefined ? del : { ...del, query: new URLSearchParams({ archive_id: archiveId }).toString() }),
 
 	users: () => json<UserRow[]>('/api/users'),
 	createUser: (b: { username: string; password: string; is_admin: boolean }) => empty('/api/users', post(b)),

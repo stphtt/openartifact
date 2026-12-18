@@ -9,7 +9,7 @@ import { SECURITY_HEADERS } from "./securityHeaders.js";
 var THIRTY_DAYS = 2592e3;
 /** Preview tokens are minted per page load; a stale tab just reloads to get a fresh one. */
 var PREVIEW_TTL_MS = 18e5;
-var ARTIFACT_SELECT = "SELECT a.id, a.dir_id, a.title, a.visibility, a.revision, d.user_id, COALESCE(a.password_hash, k.password_hash) AS effective_hash FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.id = ?";
+var ARTIFACT_SELECT = "SELECT a.id, a.dir_id, a.title, a.visibility, a.revision, d.user_id, COALESCE(a.password_hash, k.password_hash) AS effective_hash FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.id = ? AND a.archived_at IS NULL";
 function unlockCookiePayload(a) {
 	return `${a.id}:${a.effective_hash}`;
 }
@@ -34,7 +34,7 @@ var publicRoutes = /** @type {Hono<AppEnv>} */ (new Hono());
 * @param {Ctx} c
 */
 async function notFound(c) {
-	if (!c.req.header("accept")?.includes("text/html")) return c.json({ error: "not found" }, 404);
+	if (!c.req.header("accept")?.includes("text/html")) return c.json({ error: "not found" }, 404, { "cache-control": "no-store" });
 	const shell = await c.env.ASSETS.fetch(new URL("/", c.req.url));
 	return new Response(shell.body, {
 		status: 404,
@@ -164,14 +164,14 @@ var ARTIFACT_CSP = "sandbox allow-scripts allow-forms allow-popups";
 * @param {Ctx} c
 */
 async function serveFile(c, artifactId, path, cacheable) {
-	const file = /** @type {Pick<FileRow, "r2_key" | "content_type"> | null} */ (await c.env.DB.prepare("SELECT r2_key, content_type FROM artifact_files WHERE artifact_id = ? AND path = ?").bind(artifactId, path).first());
+	const file = /** @type {Pick<FileRow, "r2_key" | "content_type"> | null} */ (await c.env.DB.prepare("SELECT f.r2_key, f.content_type FROM artifact_files f JOIN artifacts a ON a.id = f.artifact_id WHERE a.id = ? AND f.path = ? AND a.archived_at IS NULL").bind(artifactId, path).first());
 	if (!file) return notFound(c);
 	/** @type {Record<string, string>} */
 	const headers = {
 		"content-type": file.content_type,
 		"x-content-type-options": "nosniff",
 		"content-security-policy": ARTIFACT_CSP,
-		"cache-control": cacheable ? "public, max-age=60" : "private, no-cache",
+		"cache-control": cacheable ? "public, no-cache" : "private, no-cache",
 		"accept-ranges": "bytes"
 	};
 	const ifNoneMatch = c.req.header("if-none-match");
@@ -238,7 +238,7 @@ function etagMatches(header, etag) {
 /** What the unlock screen may show before a password: only that a locked artifact exists, and its title. */
 publicRoutes.get("/api/public/artifacts/:id", async (c) => {
 	const a = await c.env.DB.prepare(ARTIFACT_SELECT).bind(c.req.param("id")).first();
-	if (!a || a.visibility !== "password") return c.json({ error: "not found" }, 404);
+	if (!a || a.visibility !== "password") return c.json({ error: "not found" }, 404, { "cache-control": "no-store" });
 	return c.json({
 		id: a.id,
 		title: a.title

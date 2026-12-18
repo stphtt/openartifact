@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAgentRouteImport } from './routes/admin.agent'
+import { Route as AdminArchiveRouteImport } from './routes/admin.archive'
 import { Route as AdminRecentRouteImport } from './routes/admin.recent'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -45,6 +46,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAgentRoute = AdminAgentRouteImport.update({
   id: '/agent',
   path: '/agent',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminArchiveRoute = AdminArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminRecentRoute = AdminRecentRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/admin/agent': typeof AdminAgentRoute
+  '/admin/archive': typeof AdminArchiveRoute
   '/admin/recent': typeof AdminRecentRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin/agent': typeof AdminAgentRoute
+  '/admin/archive': typeof AdminArchiveRoute
   '/admin/recent': typeof AdminRecentRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/admin/agent': typeof AdminAgentRoute
+  '/admin/archive': typeof AdminArchiveRoute
   '/admin/recent': typeof AdminRecentRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/admin/agent'
+    | '/admin/archive'
     | '/admin/recent'
     | '/admin/settings'
     | '/admin/users'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/admin/agent'
+    | '/admin/archive'
     | '/admin/recent'
     | '/admin/settings'
     | '/admin/users'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/admin/agent'
+    | '/admin/archive'
     | '/admin/recent'
     | '/admin/settings'
     | '/admin/users'
@@ -209,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/agent'
       fullPath: '/admin/agent'
       preLoaderRoute: typeof AdminAgentRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/archive': {
+      id: '/admin/archive'
+      path: '/archive'
+      fullPath: '/admin/archive'
+      preLoaderRoute: typeof AdminArchiveRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/recent': {
@@ -279,6 +298,7 @@ const AdminDDirIdRouteWithChildren = AdminDDirIdRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminAgentRoute: typeof AdminAgentRoute
+  AdminArchiveRoute: typeof AdminArchiveRoute
   AdminRecentRoute: typeof AdminRecentRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -288,6 +308,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAgentRoute: AdminAgentRoute,
+  AdminArchiveRoute: AdminArchiveRoute,
   AdminRecentRoute: AdminRecentRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminUsersRoute: AdminUsersRoute,

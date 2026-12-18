@@ -41,6 +41,20 @@ describe('errors', () => {
 });
 
 describe('requests', () => {
+	it('sends archive transitions and the archived delete confirmation', async () => {
+		fetchMock.mockImplementation(() => Promise.resolve(reply(200, {})));
+		await api.archivedArtifacts();
+		await api.archiveArtifact('a');
+		await api.restoreArtifact('a', 'cycle', 'home');
+		await api.deleteArtifact('a', 'cycle');
+		expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+			['/api/artifacts/archived', undefined, undefined],
+			['/api/artifacts/a/archive', 'POST', undefined],
+			['/api/artifacts/a/restore', 'POST', '{"archive_id":"cycle","restore_dir_id":"home"}'],
+			['/api/artifacts/a?archive_id=cycle', 'DELETE', undefined],
+		]);
+	});
+
 	it('deleteDir adds force only when asked', async () => {
 		fetchMock.mockImplementation(() => Promise.resolve(reply(204)));
 		await api.deleteDir('d', { force: true });

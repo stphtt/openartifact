@@ -2,7 +2,7 @@
 * Every dir summary's column list. `content_updated_at` is the newest artifact anywhere in the
 * subtree; the walk is capped at MAX_DIR_DEPTH like every other recursive helper in this file.
 */
-var DIR_COLUMNS = `d.id, d.name, d.parent_id, d.created_at, d.is_home, (SELECT COUNT(*) FROM artifacts a WHERE a.dir_id = d.id) AS artifact_count, (WITH RECURSIVE sub(id, n) AS (SELECT d.id, 1 UNION ALL SELECT c.id, sub.n + 1 FROM dirs c JOIN sub ON c.parent_id = sub.id WHERE sub.n < 5) SELECT MAX(a.content_updated_at) FROM artifacts a JOIN sub ON a.dir_id = sub.id) AS content_updated_at`;
+var DIR_COLUMNS = `d.id, d.name, d.parent_id, d.created_at, d.is_home, (SELECT COUNT(*) FROM artifacts a WHERE a.dir_id = d.id AND a.archived_at IS NULL) AS artifact_count, (WITH RECURSIVE sub(id, n) AS (SELECT d.id, 1 UNION ALL SELECT c.id, sub.n + 1 FROM dirs c JOIN sub ON c.parent_id = sub.id WHERE sub.n < 5) SELECT MAX(a.content_updated_at) FROM artifacts a JOIN sub ON a.dir_id = sub.id WHERE a.archived_at IS NULL) AS content_updated_at`;
 /**
 * Every recursive step carries a counter capped at MAX_DIR_DEPTH, so a walk terminates on any
 * table contents — including a parent cycle that no legal write can produce but a corrupt row

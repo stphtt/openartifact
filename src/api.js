@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { serializeArtifactMutations } from "./artifactMutations.js";
 import { contentTypeFor, isKnownContentType, isZip, keyFor, normalizePath, parseBundle, prefixFor } from "./bundle.js";
 import { hashPassword, passwordIterations, sign } from "./crypto.js";
 import { DIR_COLUMNS, ancestorDirs, descendantDirIds, dirDepth, subtreeHeight, updateDirPlacement } from "./dirs.js";
@@ -92,11 +93,11 @@ async function ownedDir(c, dirId) {
 	return row;
 }
 /** Artifact (joined with its dir's owner and, if attached, its shared key's name) if the caller owns it; null otherwise. @param {Ctx} c */
-async function ownedArtifact(c, id) {
+async function ownedArtifact(c, id, includeArchived = false) {
 	if (typeof id !== "string") return null;
 	const row = await c.env.DB.prepare("SELECT a.*, d.user_id, k.name AS shared_key_name FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.id = ?").bind(id).first();
 	const user = c.get("user");
-	if (!row || row.user_id !== user.id) return null;
+	if (!row || row.user_id !== user.id || (!includeArchived && row.archived_at !== null)) return null;
 	return row;
 }
 /** The caller's Home. Every user is seeded with one; its absence is a broken invariant, not a client mistake. @param {Ctx} c */
@@ -116,6 +117,7 @@ function withSharedKey(row) {
 }
 var ARTIFACT_LIST_COLUMNS = "a.id, a.title, a.visibility, a.revision, a.content_updated_at, a.size, a.shared_key_id, k.name AS shared_key_name, (SELECT COUNT(*) FROM artifact_files f WHERE f.artifact_id = a.id) AS files";
 var dirApi = /** @type {Hono<AppEnv>} */ (new Hono());
+dirApi.use("*", serializeArtifactMutations);
 function dirSummary(r) {
 	return {
 		id: r.id,
@@ -139,7 +141,7 @@ dirApi.get("/:id", async (c) => {
 	if (!owned) return c.json({ error: "not found" }, 404);
 	const row = await c.env.DB.prepare(DIR_SELECT + " WHERE d.id = ?").bind(owned.id).first();
 	if (!row) return c.json({ error: "not found" }, 404);
-	const { results: artifacts } = await c.env.DB.prepare(`SELECT ${ARTIFACT_LIST_COLUMNS} FROM artifacts a LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.dir_id = ? ORDER BY a.content_updated_at DESC, a.id`).bind(owned.id).all();
+	const { results: artifacts } = await c.env.DB.prepare(`SELECT ${ARTIFACT_LIST_COLUMNS} FROM artifacts a LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.dir_id = ? AND a.archived_at IS NULL ORDER BY a.content_updated_at DESC, a.id`).bind(owned.id).all();
 	const { results: children } = await c.env.DB.prepare(DIR_SELECT + " WHERE d.parent_id = ? ORDER BY d.name COLLATE NOCASE, d.id").bind(owned.id).all();
 	const ancestors = await ancestorDirs(c.env.DB, owned.id);
 	return c.json({
@@ -153,8 +155,8 @@ dirApi.get("/:id", async (c) => {
 dirApi.get("/:id/stats", async (c) => {
 	const owned = await ownedDir(c, c.req.param("id"));
 	if (!owned) return c.json({ error: "not found" }, 404);
-	const { results } = await c.env.DB.prepare("SELECT a.id, a.title, a.r2_key, a.size, a.revision, a.created_at, a.content_updated_at, a.shared_key_id, k.name AS shared_key_name FROM artifacts a LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.dir_id = ? ORDER BY a.created_at, a.id").bind(owned.id).all();
-	const { results: files } = await c.env.DB.prepare("SELECT f.* FROM artifact_files f JOIN artifacts a ON a.id = f.artifact_id WHERE a.dir_id = ? ORDER BY f.artifact_id, f.path").bind(owned.id).all();
+	const { results } = await c.env.DB.prepare("SELECT a.id, a.title, a.r2_key, a.size, a.revision, a.created_at, a.content_updated_at, a.shared_key_id, k.name AS shared_key_name FROM artifacts a LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE a.dir_id = ? AND a.archived_at IS NULL ORDER BY a.created_at, a.id").bind(owned.id).all();
+	const { results: files } = await c.env.DB.prepare("SELECT f.* FROM artifact_files f JOIN artifacts a ON a.id = f.artifact_id WHERE a.dir_id = ? AND a.archived_at IS NULL ORDER BY f.artifact_id, f.path").bind(owned.id).all();
 	const filesByArtifact = /* @__PURE__ */ new Map();
 	for (const f of files) {
 		const list = filesByArtifact.get(f.artifact_id);
@@ -247,7 +249,7 @@ dirApi.delete("/:id", async (c) => {
 	const ids = [dir.id, ...await descendantDirIds(c.env.DB, dir.id)];
 	const results = [];
 	for (const part of chunks(ids)) {
-		const { results: rows } = await c.env.DB.prepare(`SELECT id FROM artifacts WHERE dir_id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+		const { results: rows } = await c.env.DB.prepare(`SELECT id FROM artifacts WHERE archived_at IS NULL AND dir_id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
 		results.push(...rows);
 	}
 	if (ids.length - 1 + results.length > 0 && c.req.query("force") !== "1") return c.json({
@@ -384,6 +386,7 @@ dirApi.post("/:id/artifacts", async (c) => {
 	return uploadInto(c, dir);
 });
 var artifactApi = /** @type {Hono<AppEnv>} */ (new Hono());
+artifactApi.use("*", serializeArtifactMutations);
 /** Dirless upload: lands in the caller's Home, so a fresh account or bot token can publish without creating a dir first. */
 artifactApi.post("/", async (c) => {
 	const home = await homeDir(c);
@@ -392,13 +395,75 @@ artifactApi.post("/", async (c) => {
 });
 /** The 20 artifacts whose content the caller most recently published or replaced, wherever they live. */
 artifactApi.get("/recent", async (c) => {
-	const { results } = await c.env.DB.prepare(`SELECT ${ARTIFACT_LIST_COLUMNS}, a.dir_id, d.name AS dir_name FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE d.user_id = ? ORDER BY a.content_updated_at DESC, a.created_at DESC, a.id LIMIT 20`).bind(c.get("user").id).all();
+	const { results } = await c.env.DB.prepare(`SELECT ${ARTIFACT_LIST_COLUMNS}, a.dir_id, d.name AS dir_name FROM artifacts a JOIN dirs d ON d.id = a.dir_id LEFT JOIN shared_keys k ON k.id = a.shared_key_id WHERE d.user_id = ? AND a.archived_at IS NULL ORDER BY a.content_updated_at DESC, a.created_at DESC, a.id LIMIT 20`).bind(c.get("user").id).all();
 	return c.json(results.map(withSharedKey));
+});
+// The joined Home row both anchors ownership and supplies the fallback destination.
+const ARCHIVE_DESTINATION = `
+	LEFT JOIN dirs origin ON origin.id = a.archive_origin_dir_id AND origin.user_id = home.user_id
+`;
+function isArchiveId(value) {
+	return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+}
+artifactApi.get('/archived', async (c) => {
+	const { results } = await c.env.DB.prepare(`
+		SELECT ${ARTIFACT_LIST_COLUMNS}, a.archived_at, a.archive_id,
+			COALESCE(origin.id, home.id) AS restore_dir_id,
+			COALESCE(origin.name, home.name) AS restore_dir_name,
+			origin.id IS NULL AS original_dir_missing
+		FROM artifacts a
+		JOIN dirs home ON home.id = a.dir_id AND home.is_home = 1
+		${ARCHIVE_DESTINATION}
+		LEFT JOIN shared_keys k ON k.id = a.shared_key_id
+		WHERE home.user_id = ? AND a.archived_at IS NOT NULL
+		ORDER BY a.archived_at DESC, a.id
+	`).bind(c.get('user').id).all();
+	return c.json(results.map((row) => withSharedKey({ ...row, original_dir_missing: Boolean(row.original_dir_missing) })));
+});
+artifactApi.post('/:id/archive', async (c) => {
+	const artifact = await ownedArtifact(c, c.req.param('id'), true);
+	if (!artifact) return c.json({ error: 'not found' }, 404);
+	if (artifact.archived_at !== null) return c.json({ error: 'artifact is already archived' }, 409);
+	const home = await homeDir(c);
+	if (!home) return c.json({ error: 'home dir missing' }, 500);
+	const archiveId = crypto.randomUUID().replaceAll('-', '');
+	const row = await c.env.DB.prepare(`
+		UPDATE artifacts
+		SET archive_origin_dir_id = dir_id, dir_id = ?, archived_at = datetime('now'), archive_id = ?
+		WHERE id = ? AND dir_id = ? AND archived_at IS NULL
+		RETURNING id, archive_id, archived_at
+	`).bind(home.id, archiveId, artifact.id, artifact.dir_id).first();
+	return row ? c.json(row) : c.json({ error: 'artifact changed' }, 409);
+});
+artifactApi.post('/:id/restore', async (c) => {
+	const artifact = await ownedArtifact(c, c.req.param('id'), true);
+	if (!artifact) return c.json({ error: 'not found' }, 404);
+	const body = await c.req.json().catch(() => null);
+	if (!isArchiveId(body?.archive_id) || (body.restore_dir_id !== undefined && typeof body.restore_dir_id !== 'string')) {
+		return c.json({ error: 'invalid archive confirmation' }, 400);
+	}
+	if (artifact.archive_id !== body.archive_id) return c.json({ error: 'archive entry changed' }, 409);
+	const destination = await c.env.DB.prepare(`
+		SELECT COALESCE(origin.id, home.id) AS id FROM artifacts a
+		JOIN dirs home ON home.id = a.dir_id AND home.is_home = 1
+		${ARCHIVE_DESTINATION}
+		WHERE a.id = ? AND home.user_id = ?
+	`).bind(artifact.id, c.get('user').id).first();
+	if (!destination) return c.json({ error: 'home dir missing' }, 500);
+	if (body.restore_dir_id !== undefined && body.restore_dir_id !== destination.id) {
+		return c.json({ error: 'restore destination changed' }, 409);
+	}
+	const row = await c.env.DB.prepare(`
+		UPDATE artifacts SET dir_id = ?, archive_origin_dir_id = NULL, archived_at = NULL, archive_id = NULL
+		WHERE id = ? AND dir_id = ? AND archive_id = ?
+		RETURNING id, dir_id
+	`).bind(destination.id, artifact.id, artifact.dir_id, body.archive_id).first();
+	return row ? c.json(row) : c.json({ error: 'archive entry changed' }, 409);
 });
 artifactApi.get("/:id", async (c) => {
 	const a = await ownedArtifact(c, c.req.param("id"));
 	if (!a) return c.json({ error: "not found" }, 404);
-	const { user_id, r2_key, password_hash, ...meta } = a;
+	const { user_id, r2_key, password_hash, archived_at, archive_id, archive_origin_dir_id, ...meta } = a;
 	const token = await sign(`${a.id}:${Date.now() + PREVIEW_TTL_MS}`, c.env.SECRET);
 	return c.json({
 		...withSharedKey(meta),
@@ -503,8 +568,11 @@ artifactApi.patch("/:id", async (c) => {
 	});
 });
 artifactApi.delete("/:id", async (c) => {
-	const a = await ownedArtifact(c, c.req.param("id"));
+	const a = await ownedArtifact(c, c.req.param("id"), true);
 	if (!a) return c.json({ error: "not found" }, 404);
+	const archiveId = c.req.query('archive_id');
+	if (archiveId !== undefined && !isArchiveId(archiveId)) return c.json({ error: 'invalid archive_id' }, 400);
+	if ((archiveId ?? null) !== a.archive_id) return c.json({ error: 'archive entry changed' }, 409);
 	await deleteAllFiles(c.env, [a.id]);
 	await c.env.DB.prepare("DELETE FROM artifacts WHERE id = ?").bind(a.id).run();
 	return c.json({ ok: true });

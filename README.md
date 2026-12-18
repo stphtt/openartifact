@@ -48,6 +48,20 @@ The code in `src/` is no longer identical to the deployed Worker
 - The 404 page for a dead or private share link carries the same security headers as every other page (`src/securityHeaders.js`).
 - Missing files under `/assets/*` answer `404` instead of the app shell with a one-year cache.
 - New endpoints: `POST /api/me/password`, `GET|POST /api/me/tokens`, `DELETE /api/me/tokens/:id`, `PATCH|DELETE /api/users/:id`.
+- Artifact owners can archive from an artifact menu and restore from **Archive**. Archived artifacts are offline and hidden from active folder and Recent lists. Restore returns the same link, files, and sharing settings to the original folder, or to Home if that folder was deleted. Previously cached public files can remain available for up to a minute. New public file responses require revalidation.
+
+### Archive API
+
+Migration `0010` adds archive metadata to existing artifacts. Owner sessions and bearer tokens can use:
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/artifacts/archived` | List archive entries with their `archive_id` and restore destination. |
+| `POST /api/artifacts/:id/archive` | Take an active artifact offline. Return `id`, `archive_id`, and `archived_at`. |
+| `POST /api/artifacts/:id/restore` | Send the current `archive_id` in JSON. Optionally include the displayed `restore_dir_id` to detect a destination change. Return `id` and the actual `dir_id`. |
+| `DELETE /api/artifacts/:id?archive_id=…` | Permanently delete the matching archived entry. |
+
+Conflicting library writes and stale archive confirmations return 409. A D1 claim serializes library writes that can race with R2 deletion. If a Worker is terminated without running cleanup, inspect the affected operation and clear its row in `artifact_mutation_claims` only after verifying that the operation has stopped.
 
 ## Frontend rebuild (2026-12-11)
 
