@@ -1,38 +1,31 @@
-# openartifact (recovered)
+# openartifact
 
 Self-hosted host for self-contained HTML artifacts behind unguessable links.
 Cloudflare Worker (Hono) + D1 + R2 + static assets.
 
-The Worker in this tree was **reconstructed on 2026-12-11 from the live deployment**
-(`artifacts.example.com`, version `archived`), because the original
-source was lost. It is not the original repository. The frontend was then rebuilt from source in `web/`.
+The Worker in `src/` serves artifact bundles and the API. The React frontend in `web/` provides the artifact library, sharing controls, and account settings. A share link can be public, password-protected, or private to the owner.
 
-| Path | What it is | Fidelity |
-| --- | --- | --- |
-| `src/*.js` | Worker code, split out of the deployed bundle by module | Original logic, but compiled JS: TypeScript types and comments are gone. `bundle.js` and `dirs.js` are guessed file names; imports/exports were regenerated |
-| `web/` | Frontend, rebuilt from scratch (TypeScript, React 19, Astryx, TanStack Router) | New source, written against the old app's behaviour. Built by Vite to `dist/client` |
-| `public/` | Static files copied into the build | `_headers`, `favicon.svg`, `logo.svg` from the live site |
-| `migrations/0001_init.sql` | Final D1 schema dumped from production | Consolidated; the 7 original migration files are lost |
-| `wrangler.jsonc` | Rebuilt from the Worker's live settings | `run_worker_first` routes inferred from behaviour |
-| `.recovered/` | The untouched deployed bundle, the split script, and `frontend/` (the old minified SPA bundle) | Reference only |
+## Local development
 
-## Run
+Use Node.js 24 and npm. On a fresh checkout, create a local signing secret and initialize the local database:
 
 ```sh
-npm install
+npm ci
+(set -C; printf 'SECRET=%s\n' "$(openssl rand -hex 32)" > .dev.vars)
 npx wrangler d1 migrations apply openartifact --local
-npm run seed -- admin 'a long password'   # local admin user and Home dir; run once
-npm run dev                               # Vite + Worker; needs SECRET in .dev.vars
+npm run seed -- admin 'a long local password'
+npm run dev
 ```
 
-`npm run build` writes the SPA to `dist/client`, which the Worker serves as static assets.
+Open the URL printed by Vite and sign in with the seeded admin. Keep `.dev.vars` local. The seed command creates the admin and its Home dir and runs once per local database.
 
-`npm run deploy` would replace the live Worker with this reconstruction.
+`npm run build` writes the SPA to `dist/client`, which the Worker serves as static assets, and the Worker to `dist/openartifact`. The Worker build may contain a copy of `.dev.vars`. Check build archives for local secrets before sharing them.
+
+## License
+
+The openartifact source is available under the [MIT License](LICENSE). Third-party software and fonts retain their own licenses.
 
 ## Changes made after recovery (2026-12-11)
-
-The code in `src/` is no longer identical to the deployed Worker
-(`.recovered/deployed-worker-bundle.js` is the untouched original). Fixes from a code review:
 
 - Stored files are served with `Content-Security-Policy: sandbox …`, so artifact HTML can no longer run with the viewer's session.
 - Dir stats/delete work past 100 artifacts (D1's 100-parameter limit).
@@ -110,11 +103,18 @@ screen needs; `/login` is about 56 KB above the old all-in-one bundle, and `/adm
 npm run check   # eslint + oxlint + tsc (src/ and web/) + vitest (Workers runtime for src/, jsdom for web/)
 ```
 
-Deploy order matters — the new code needs the new column:
+## Self-hosting on Cloudflare
+
+Create a D1 database and a private R2 bucket in your own Cloudflare account. In `wrangler.jsonc`, set the Worker name and replace the D1 database name and ID and the R2 bucket name with your own values. Keep the binding names `DB`, `BUCKET`, `ASSETS`, and `AUTH_LIMITER`. The placeholder D1 ID is for local development. Replace it before deploying.
+
+From a clean checkout, apply the D1 migrations before deploying. Set `SECRET` to a separately generated production value in Cloudflare Workers secrets. Wrangler resolves `DB` to the database configured for that binding.
 
 ```sh
-npx wrangler d1 migrations apply openartifact --remote   # applies 0008 and 0009
+npx wrangler d1 migrations apply DB --remote
 npm run deploy
+npx wrangler secret put SECRET
 ```
 
-Deploying signs every user out once (sessions moved to the database).
+A fresh remote database still needs its first admin and matching Home dir. The app has no public signup, and `npm run seed` only targets local D1. Production bootstrap requires provisioning those rows in D1 before inviting users.
+
+Use the `X-Password` header when uploading password-protected artifacts through the API. Request URLs can appear in Cloudflare invocation logs.

@@ -17,9 +17,6 @@ rebuilt from scratch as TypeScript. Consequences:
   `web/` is real TypeScript source.)
 - `public/` holds only static files copied verbatim into the build (`_headers`, `favicon.svg`, `logo.svg`).
   The frontend source is `web/`; `dist/` is build output and is not committed.
-- `.recovered/` is the untouched deployed bundle and the split script (which writes to
-  `.recovered/split-out/`, never to `src/`). `.recovered/frontend/` is the old minified SPA bundle,
-  kept for reference only: read it to see what the old UI did, never copy from it, never edit it.
 - `migrations/0001_init.sql` is a consolidated dump; numbering jumps to `0008` on purpose.
 
 ## Commands
