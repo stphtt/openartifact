@@ -63,6 +63,31 @@ describe("who can open an artifact", () => {
 		expect(frame).toContain('sandbox="allow-scripts allow-forms allow-popups"');
 		expect(frame).not.toContain("allow-same-origin");
 	});
+	it("the viewer passes its #section into the frame and accepts one back only from that frame", async () => {
+		const id = await upload(alice.cookie, "<p>x</p>", "?visibility=public");
+		const frame = await (await call(`/a/${id}`, { headers: { accept: "text/html" } })).text();
+		const script = frame.slice(frame.indexOf("<script>") + 8, frame.indexOf("</script>"));
+		const listeners = {};
+		const iframe = { contentWindow: {}, src: "", getAttribute: () => "/preview/tok/" };
+		const location = { hash: "#schedule" };
+		const replaced = [];
+		new Function("document", "location", "history", "addEventListener", script)(
+			{ querySelector: () => iframe },
+			location,
+			{ state: null, replaceState: (_s, _t, url) => replaced.push(url) },
+			(type, fn) => (listeners[type] = fn)
+		);
+		expect(iframe.src).toBe("/preview/tok/#schedule");
+		listeners.message({ source: {}, data: { type: "openartifact:hash", hash: "#races" } });
+		listeners.message({ source: iframe.contentWindow, data: { type: "openartifact:hash", hash: "/admin" } });
+		listeners.message({ source: iframe.contentWindow, data: { type: "openartifact:hash", hash: "#a b" } });
+		expect(replaced).toEqual([]);
+		listeners.message({ source: iframe.contentWindow, data: { type: "openartifact:hash", hash: "#races" } });
+		expect(replaced).toEqual(["#races"]);
+		location.hash = "#budget";
+		listeners.hashchange();
+		expect(iframe.src).toBe("/preview/tok/#budget");
+	});
 });
 
 describe("preview tokens", () => {

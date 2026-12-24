@@ -22,6 +22,28 @@ function escapeHtml(s) {
 }
 /** The parcels mark, inlined so the header needs no second request. */
 var LOGO = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 6v6l8 4 8-4V6l-8-4Z"/><path d="M4 6l8 4 8-4"/><path d="M12 10v6"/><path d="M4 14v4l4 2"/><path d="M20 14v4l-4 2"/></svg>`;
+/**
+* Keeps the share link's #section and the artifact's in step, so a reload or a copied link lands on
+* the same heading. The frame is cross-origin (sandboxed), so the two directions differ:
+* - in: the link's hash is appended to the frame's src, which any artifact honours natively;
+* - out: the artifact has to tell us, with postMessage({ type: "openartifact:hash", hash: "#id" }).
+* The message is untrusted. It is accepted only from our own frame, only as a plain fragment, and it
+* can do nothing but replace this page's fragment. web/lib/sectionHash.ts is the admin page's copy.
+*/
+var HASH_SYNC = `(function () {
+  var frame = document.querySelector("iframe");
+  var base = frame.getAttribute("src");
+  var ok = function (h) { return typeof h === "string" && /^#[A-Za-z0-9._~%!$&'()*+,;=:@\\/?-]{1,200}$/.test(h); };
+  var push = function () { if (ok(location.hash)) frame.src = base + location.hash; };
+  push();
+  addEventListener("hashchange", push);
+  addEventListener("message", function (e) {
+    if (e.source !== frame.contentWindow) return;
+    var d = e.data;
+    if (!d || d.type !== "openartifact:hash" || !ok(d.hash) || d.hash === location.hash) return;
+    history.replaceState(history.state, "", d.hash);
+  });
+})();`;
 function renderFrame(opts) {
 	const title = escapeHtml(opts.title || opts.artifactId);
 	return `<!doctype html>
@@ -71,6 +93,7 @@ function renderFrame(opts) {
   <span class="rev" title="Revision ${opts.revision}">v${opts.revision}</span>
 </header>
 <iframe src="${opts.previewUrl}" title="${title}" sandbox="allow-scripts allow-forms allow-popups"></iframe>
+<script>${HASH_SYNC}</script>
 </body>
 </html>`;
 }
