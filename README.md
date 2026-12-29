@@ -29,12 +29,50 @@ Local development runs the same Worker in `workerd` through the Cloudflare Vite 
 ## What it does
 
 - Publish a single HTML file, or a zip with `index.html` and its assets. Each artifact gets a stable link, `/a/<id>`, that survives content updates.
-- Set each artifact to private (owner only), public (anyone with the link), or password-protected. A password can be a one-off or a named shared key reused across artifacts.
+- Choose who can open each artifact: private, public, or password-protected (see [Access and security](#access-and-security)).
 - Organise artifacts in nested dirs, and archive artifacts to take them offline without losing the link.
-- Publish from scripts and agents with bearer tokens. The API is documented in [`web/content/SKILL.md`](web/content/SKILL.md), which is also an agent skill.
+- Publish from scripts and agents with bearer tokens, using the bundled [agent skill](#agent-skill).
 - Manage users from an admin page. There is no public signup.
 
-Artifact HTML is treated as untrusted. Every stored file is served with a `sandbox` Content-Security-Policy and viewed in a sandboxed iframe, so a page cannot act with its viewer's session.
+## Access and security
+
+Every artifact has its own visibility, set at upload and changeable later without changing the link:
+
+| Visibility | Who can open the link |
+| --- | --- |
+| `private` (default) | Only the signed-in owner |
+| `public` | Anyone with the link |
+| `password` | Anyone with the link and the password |
+
+A password is either a one-off for that artifact or a **shared key**: a named password you manage in Settings and attach to many artifacts. Rotating a shared key locks out everyone who had unlocked its artifacts, and deleting it makes them private.
+
+What protects the rest:
+
+- **Unguessable links.** Artifact ids are 16 random characters. A link that is missing, private, or owned by someone else answers the same `404`, so existence is not revealed.
+- **Sandboxed content.** Artifact HTML is treated as untrusted. Every stored file is served with a `sandbox` Content-Security-Policy and viewed in a sandboxed iframe, so a page cannot act with its viewer's session.
+- **Per-user ownership.** Users only reach their own dirs, artifacts, and shared keys. Admins manage users, and get no access to other users' content.
+- **Hashed credentials.** Passwords (PBKDF2) and API tokens are stored hashed only. Tokens are shown once, when created.
+- **Revocable sessions.** Sessions live server-side for 30 days. Logging out revokes the session, and a password change or reset signs the user out everywhere.
+- **Throttling.** Login, unlock, and password change are limited to 10 attempts per minute per IP.
+- **Limited tokens.** A bearer token can publish and manage content, but account and shared-key management need a signed-in browser session.
+
+## Agent skill
+
+[`web/content/SKILL.md`](web/content/SKILL.md) is a ready-made skill that teaches an agent the whole API: publishing, updating in place, dirs, visibility, and shared keys. It is the same file your deployment shows on its **For agents** page, where you can copy or download it.
+
+To set an agent up:
+
+1. Create a token in Settings (or have an admin create a bot token on the Users page).
+2. Set two environment variables where the agent runs:
+
+   ```sh
+   export OPENARTIFACT_URL=https://artifacts.example.com
+   export OPENARTIFACT_TOKEN=artk_...
+   ```
+
+3. Give the agent the skill. Where the harness supports skills, save the file as `openartifact/SKILL.md` in its skills folder (for Claude Code, `~/.claude/skills/openartifact/SKILL.md`). Elsewhere, paste it into the system prompt or an `AGENTS.md` section.
+
+Then ask the agent to "publish this as an artifact". The skill refuses to run until both variables are set, so it never guesses a server or invents a token.
 
 ## Publish an artifact
 
