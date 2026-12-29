@@ -8,7 +8,7 @@ openartifact hosts self-contained HTML artifacts (an `index.html` plus assets) b
 links. It is a single Cloudflare Worker (Hono) with D1 for metadata, R2 for file bytes, and a
 React SPA served as static assets from `dist/client`.
 
-The Worker (`src/`) was **reconstructed from the live deployment** (see `README.md`); the SPA (`web/`) was
+The Worker (`src/`) was **reconstructed from the live deployment** (see `CHANGELOG.md`); the SPA (`web/`) was
 rebuilt from scratch as TypeScript. Consequences:
 
 - `src/*.js` is compiled output split back into modules: plain JavaScript (type-checked through
@@ -135,7 +135,7 @@ API:
 - ES modules, tabs, single quotes, 140 columns (`.prettierrc`, `.editorconfig`). Existing files
   predate the formatter config; do not reformat them wholesale in an unrelated change.
 - New migrations: next number after `0009`, additive, safe to apply before the code that needs them.
-- Record behaviour changes that diverge from the deployed Worker in the README's change list.
+- Record behaviour changes that diverge from the deployed Worker in `CHANGELOG.md`.
 
 <!-- ASTRYX:START -->
 Astryx v0.7.22 · 178 components
