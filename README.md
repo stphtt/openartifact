@@ -11,6 +11,7 @@ openartifact keeps publishing separate from both:
 - **Any harness.** Publishing is a plain HTTP API, driven with `curl` and two environment variables. It works the same from pi, omp, Codex, Claude Code, agy, a CI job, or your own shell. [`web/content/SKILL.md`](web/content/SKILL.md) is a single Markdown file that teaches an agent the API; load it as a skill where the harness supports skills, or hand it over as instructions where it does not.
 - **Any model.** Nothing in the server or the skill is tied to a model vendor. Anthropic, OpenAI, Google, DeepSeek, GLM, or a local model can all publish, as long as the agent can run a shell command.
 - **Your own account.** Artifacts live in your D1 database and R2 bucket, behind links you control, and stay there when you switch tools.
+- **Free to run at small scale.** Every Cloudflare product it uses (Workers, D1, R2, Static Assets, Rate Limiting) has a free tier, and R2 does not charge for egress. A personal or small-team deployment is meant to fit inside Cloudflare's free plan, with no server to pay for or keep running. Check the current [Workers](https://developers.cloudflare.com/workers/platform/pricing/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [R2](https://developers.cloudflare.com/r2/pricing/) limits for your usage.
 
 ## Built on Cloudflare Workers
 
